@@ -1,0 +1,25 @@
+<MudNavMenu Bordered="true">
+    <MudText Typo="Typo.subtitle2" Class="px-4 pt-3 pb-1 mud-text-secondary">메인 내비게이션</MudText>
+
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard" IconColor="Color.Primary">
+        대시보드
+    </MudNavLink>
+
+    <MudNavLink Href="products" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Inventory2" IconColor="Color.Info">
+        상품 관리 (ServerData)
+    </MudNavLink>
+
+    <MudNavLink Href="orders" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ShoppingCart" IconColor="Color.Secondary">
+        주문 관리 (연관관계/주소)
+    </MudNavLink>
+
+    <MudText Typo="Typo.subtitle2" Class="px-4 pt-4 pb-1 mud-text-secondary">EF Core 10 특화 기능</MudText>
+
+    <MudNavLink Href="efcore-lab" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Science" IconColor="Color.Warning">
+        EF Core 10 연구소
+    </MudNavLink>
+
+    <MudNavLink Href="audit-logs" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.HistoryEdu" IconColor="Color.Success">
+        감사 & 실행 로그
+    </MudNavLink>
+</MudNavMenu>

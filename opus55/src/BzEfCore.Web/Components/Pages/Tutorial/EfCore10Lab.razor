@@ -1,0 +1,304 @@
+@page "/tutorial/efcore10"
+@using System.Diagnostics
+@using Microsoft.EntityFrameworkCore
+@using BzEfCore.Web.Infrastructure.Data
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+
+<PageTitle>EF Core 10 기능 검증 연구소 - BzEfCore</PageTitle>
+
+<div class="mb-3">
+    <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+        <MudIcon Icon="@Icons.Material.Filled.Science" Class="mr-2" Size="Size.Medium" />
+        EF Core 10 핵심 기능 & 모범 사례 검증 연구소 (Interactive Lab)
+    </MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        실무 엔터프라이즈 환경에서 필수적인 EF Core 10의 혁신 기능 5가지를 인터랙티브하게 실행하고 검증합니다.
+    </MudText>
+</div>
+
+<MudTabs Elevation="1" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4" Color="Color.Primary">
+    <!-- Lab 1: ExecuteUpdateAsync vs ChangeTracker -->
+    <MudTabPanel Text="1. ExecuteUpdate / ExecuteDelete 벌크 연산" Icon="@Icons.Material.Filled.FlashOn">
+        <div class="tutorial-box">
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">💡 실무 핵심 가이드</MudText>
+            <MudText Typo="Typo.body2">
+                기존 방식은 대량 데이터를 메모리(<c>ChangeTracker</c>)로 로드한 뒤 객체를 수정하고 <c>SaveChanges()</c>를 호출해 심각한 메모리 낭비와 N회의 UPDATE 쿼리가 발생했습니다.<br />
+                <strong>EF Core 10의 <c>ExecuteUpdateAsync</c></strong>는 메모리 로드 없이 SQL Server 상에서 직접 단일 SQL 문으로 초고속 실행됩니다.
+            </MudText>
+        </div>
+
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudCard Outlined="true" Class="pa-3">
+                    <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="font-weight-bold mb-2">
+                        ▶ 검증 테스트: 재직 사원(200명+) 일괄 3% 급여 인상
+                    </MudText>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="RunExecuteUpdateBenchmarkAsync" Disabled="_isBenchmarking">
+                        @(_isBenchmarking ? "실행 중..." : "ExecuteUpdateAsync 실행 및 측정")
+                    </MudButton>
+                    @if (_executeUpdateResult != null)
+                    {
+                        <MudAlert Severity="Severity.Success" Dense="true" Class="mt-3">
+                            <div>@_executeUpdateResult</div>
+                        </MudAlert>
+                    }
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="0" Class="pa-3" Style="background: #0f172a; color: #38bdf8; border-radius: 6px; font-family: monospace; font-size: 0.8rem;">
+                    <div style="color: #94a3b8;">-- 실제 생성되어 실행된 단일 T-SQL 문:</div>
+                    UPDATE [t]<br />
+                    SET [t].[Salary] = ROUND([t].[Salary] * 1.03, 0)<br />
+                    FROM [TB_EMP] AS [t]<br />
+                    WHERE [t].[StatusCode] = 'ACTIVE' AND [t].[IsDeleted] = CAST(0 AS bit)
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudTabPanel>
+
+    <!-- Lab 2: SQL Server JSON 컬럼 매핑 -->
+    <MudTabPanel Text="2. SQL Server JSON 컬럼 매핑" Icon="@Icons.Material.Filled.DataObject">
+        <div class="tutorial-box">
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">💡 실무 핵심 가이드</MudText>
+            <MudText Typo="Typo.body2">
+                EF Core 10은 복합 객체(<c>ProductSpec</c>), 복합 컬렉션(<c>CustomerContact</c>), 기본 타입 컬렉션(<c>Tags</c>)을 별도 테이블 없이 단일 JSON 컬럼으로 매핑하고, SQL Server의 <c>JSON_VALUE</c> / <c>OPENJSON</c>으로 변환하여 완벽하게 인덱싱 및 쿼리합니다.
+            </MudText>
+        </div>
+
+        <div class="d-flex gap-2 mb-3">
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" OnClick="TestJsonQueriesAsync">
+                JSON 속성 쿼리 실행
+            </MudButton>
+        </div>
+
+        @if (_jsonQueryResult != null)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                @_jsonQueryResult
+            </MudAlert>
+        }
+
+        <MudPaper Elevation="0" Class="pa-3" Style="background: #0f172a; color: #a78bfa; border-radius: 6px; font-family: monospace; font-size: 0.8rem;">
+            <div style="color: #94a3b8;">-- EF Core 10 이 JSON 객체와 컬렉션에 대해 생성하는 SQL Server 쿼리:</div>
+            SELECT [p].[ProductName], JSON_VALUE([p].[SpecJson], '$.Manufacturer') AS Maker<br />
+            FROM [TB_PRODUCT] AS [p]<br />
+            WHERE JSON_VALUE([p].[SpecJson], '$.Manufacturer') = '삼성전자'<br />
+            AND EXISTS (SELECT 1 FROM OPENJSON([p].[Tags]) WHERE [value] = '신제품')
+        </MudPaper>
+    </MudTabPanel>
+
+    <!-- Lab 3: Named Query Filter (SoftDelete) -->
+    <MudTabPanel Text="3. Named Query Filters (논리삭제 제어)" Icon="@Icons.Material.Filled.FilterList">
+        <div class="tutorial-box">
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">💡 실무 핵심 가이드</MudText>
+            <MudText Typo="Typo.body2">
+                EF Core 10에서는 전역 쿼리 필터에 이름을 부여하는 <strong>Named Query Filter</strong>가 도입되었습니다.
+                기존에는 모든 필터를 한꺼번에 해제해야 했지만, 이제는 <c>IgnoreQueryFilters([QueryFilterNames.SoftDelete])</c>를 통해 <strong>SoftDelete 필터만 선택적으로 해제</strong>할 수 있습니다.
+            </MudText>
+        </div>
+
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="TestQueryFiltersAsync" Class="mb-3">
+            필터 적용 vs 선택 해제 건수 비교
+        </MudButton>
+
+        @if (_filterCompareResult != null)
+        {
+            <MudAlert Severity="Severity.Success" Dense="true" Class="mb-3">
+                @_filterCompareResult
+            </MudAlert>
+        }
+    </MudTabPanel>
+
+    <!-- Lab 4: RowVersion 낙관적 동시성 충돌 검증 -->
+    <MudTabPanel Text="4. RowVersion 낙관적 동시성 (Concurrency)" Icon="@Icons.Material.Filled.CompareArrows">
+        <div class="tutorial-box">
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">💡 실무 핵심 가이드</MudText>
+            <MudText Typo="Typo.body2">
+                엔터프라이즈 환경에서 두 명의 사용자가 동일한 사원/주문을 동시에 수정할 때, <strong>RowVersion(rowversion / timestamp)</strong>을 통해 마지막 커밋이 이전 변경을 덮어쓰는(Lost Update) 사고를 방지하고 <c>DbUpdateConcurrencyException</c>을 정확히 포착합니다.
+            </MudText>
+        </div>
+
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="SimulateConcurrencyConflictAsync" Class="mb-3">
+            동시성 충돌 시뮬레이션 실행 (2개의 DbContext)
+        </MudButton>
+
+        @if (_concurrencyResult != null)
+        {
+            <MudAlert Severity="@_concurrencySeverity" Dense="true">
+                @_concurrencyResult
+            </MudAlert>
+        }
+    </MudTabPanel>
+
+    <!-- Lab 5: Dapper + EF Core 10 커넥션 공유 -->
+    <MudTabPanel Text="5. Dapper + EF Core 10 커넥션 공유 (하이브리드)" Icon="@Icons.Material.Filled.MergeType">
+        <div class="tutorial-box">
+            <MudText Typo="Typo.subtitle2" Class="font-weight-bold">💡 실무 핵심 가이드 (rules.md 준수)</MudText>
+            <MudText Typo="Typo.body2">
+                대량 통계 집계나 특수 배치 시나리오에서는 별도의 커넥션을 맺지 않고, <strong><c>db.Database.GetDbConnection()</c></strong>을 통해 EF Core의 물리 커넥션과 트랜잭션을 공유하여 Dapper를 실행하는 것이 성능과 일관성 모두를 잡는 최고의 실무 패턴입니다.
+            </MudText>
+        </div>
+
+        <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="RunHybridDapperAsync" Class="mb-3">
+            커넥션 공유 Dapper 실행
+        </MudButton>
+
+        @if (_dapperResult != null)
+        {
+            <MudAlert Severity="Severity.Success" Dense="true">
+                @_dapperResult
+            </MudAlert>
+        }
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    private bool _isBenchmarking;
+    private string? _executeUpdateResult;
+    private string? _jsonQueryResult;
+    private string? _filterCompareResult;
+    private string? _concurrencyResult;
+    private Severity _concurrencySeverity = Severity.Info;
+    private string? _dapperResult;
+
+    private async Task RunExecuteUpdateBenchmarkAsync()
+    {
+        _isBenchmarking = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var sw = Stopwatch.StartNew();
+
+            int updatedRows = await db.Employees
+                .Where(e => e.StatusCode == EmpStatuses.Active)
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.Salary, e => Math.Round(e.Salary * 1.03m, 0)));
+
+            sw.Stop();
+            _executeUpdateResult = $"성공: {updatedRows}명의 재직 사원 급여를 3% 일괄 인상했습니다. 소요 시간: {sw.ElapsedMilliseconds} ms (메모리 ChangeTracker 0회)";
+            Snackbar.Add("ExecuteUpdateAsync 완료!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isBenchmarking = false;
+        }
+    }
+
+    private async Task TestJsonQueriesAsync()
+    {
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            // SpecJson 내부 Manufacturer 쿼리
+            int samsungCount = await db.Products
+                .Where(p => p.Spec.Manufacturer == "삼성전자")
+                .CountAsync();
+
+            // Tags JSON 컬렉션 내 특정 태그 쿼리
+            int bestCount = await db.Products
+                .Where(p => p.Tags.Contains("베스트"))
+                .CountAsync();
+
+            // Customer ContactsJson 내 담당자 검색
+            int contactCount = await db.Customers
+                .Where(c => c.Contacts.Any(ct => ct.Position == "구매총괄"))
+                .CountAsync();
+
+            _jsonQueryResult = $"JSON 쿼리 성공: [제조사=삼성전자] {samsungCount}건 | [태그=베스트] {bestCount}건 | [담당자직급=구매총괄] {contactCount}개사";
+            Snackbar.Add("EF Core 10 JSON 쿼리 검증 완료!", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task TestQueryFiltersAsync()
+    {
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            // 기본: SoftDelete 자동 적용
+            int normalCount = await db.Employees.CountAsync();
+
+            // Named Query Filter 만 선택적 무시
+            int allCount = await db.Employees
+                .IgnoreQueryFilters([QueryFilterNames.SoftDelete])
+                .CountAsync();
+
+            _filterCompareResult = $"기본 활성 사원: {normalCount}명 | SoftDelete 무시 사원(전체): {allCount}명 (논리삭제 사원: {allCount - normalCount}명)";
+            Snackbar.Add("Named Query Filter 동작 확인!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task SimulateConcurrencyConflictAsync()
+    {
+        try
+        {
+            // 사용자 A 컨텍스트
+            await using var dbA = await DbFactory.CreateDbContextAsync();
+            var empA = await dbA.Employees.FirstAsync();
+
+            // 사용자 B 컨텍스트
+            await using var dbB = await DbFactory.CreateDbContextAsync();
+            var empB = await dbB.Employees.FirstAsync(e => e.Id == empA.Id);
+
+            // 사용자 A가 먼저 급여 수정 저장 성공 (RowVersion 변경)
+            empA.Salary += 100_000m;
+            await dbA.SaveChangesAsync();
+
+            // 사용자 B가 이전 RowVersion 상태로 저장 시도 -> 동시성 충돌 발생!
+            empB.Salary += 500_000m;
+            try
+            {
+                await dbB.SaveChangesAsync();
+                _concurrencyResult = "오류: 충돌이 발생해야 하는데 저장되었습니다.";
+                _concurrencySeverity = Severity.Error;
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _concurrencyResult = $"정상 포착: DbUpdateConcurrencyException 감지됨! ({ex.Message[..Math.Min(120, ex.Message.Length)]}...) " +
+                                     "RowVersion 일치 검증을 통해 타 사용자의 수정 내용을 안전하게 보호했습니다.";
+                _concurrencySeverity = Severity.Success;
+                Snackbar.Add("RowVersion 낙관적 동시성 충돌 정상 포착!", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task RunHybridDapperAsync()
+    {
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var conn = db.Database.GetDbConnection();
+
+            var sw = Stopwatch.StartNew();
+            // EF Core 커넥션을 공유해 Dapper 호출
+            var summary = await Dapper.SqlMapper.QueryFirstOrDefaultAsync<(int TotalCount, decimal TotalSales)>(
+                conn,
+                "SELECT COUNT(1) AS TotalCount, ISNULL(SUM(TotalAmount), 0) AS TotalSales FROM TB_ORDER WHERE StatusCode <> 'CANCELED'");
+            sw.Stop();
+
+            _dapperResult = $"Dapper 커넥션 공유 실행 성공: 유효 주문 {summary.TotalCount}건, 총 매출 ₩{summary.TotalSales:N0} (소요 시간: {sw.ElapsedMilliseconds} ms)";
+            Snackbar.Add("하이브리드 Dapper 쿼리 완료!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

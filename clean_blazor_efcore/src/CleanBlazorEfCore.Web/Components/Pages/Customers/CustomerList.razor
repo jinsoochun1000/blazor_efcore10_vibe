@@ -1,0 +1,133 @@
+@page "/customers"
+@using CleanBlazorEfCore.Application.DTOs.Customers
+
+<PageTitle>고객 관리 (TB_CUST) - EF Core 10 CRUD</PageTitle>
+
+<!-- 상단 헤더 영역 -->
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <div>
+        <MudText Typo="Typo.h5" Class="font-weight-bold">
+            고객 관리 (TB_CUST)
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            EF Core 10 기반 ServerData 서버 사이드 페이징/정렬 및 ExecuteDeleteAsync 고속 삭제 CRUD
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.PersonAdd"
+               OnClick="OpenCreateDialog">
+        신규 고객 등록
+    </MudButton>
+</MudStack>
+
+<!-- 검색 및 필터 바 -->
+<MudPaper Elevation="1" Class="pa-4 mb-4">
+    <MudGrid Spacing="2" Class="align-center">
+        <MudItem xs="12" sm="8" md="6">
+            <MudTextField @bind-Value="_filter.SearchText"
+                          Placeholder="고객 ID 또는 고객명 검색"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="false"
+                          OnKeyUp="OnSearchKeyUp"
+                          Clearable="true"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense" />
+        </MudItem>
+
+        <MudItem xs="12" sm="4" md="6" Class="d-flex justify-sm-end gap-2">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.Search"
+                       OnClick="ReloadGrid">
+                조회 (검색)
+            </MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                           Color="Color.Default"
+                           OnClick="ResetFilter"
+                           title="필터 초기화" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- 벌크 액션 툴바 (다중 선택 시 활성화) -->
+@if (_selectedCustomers.Count > 0)
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Class="mb-4 d-flex align-center" Dense="true">
+        <div class="d-flex align-center justify-space-between w-100">
+            <MudText Typo="Typo.body2">
+                총 <strong>@_selectedCustomers.Count</strong>개 고객 항목이 선택되었습니다. (EF Core 10 ExecuteDeleteAsync)
+            </MudText>
+            <div>
+                <MudButton Size="Size.Small"
+                           Variant="Variant.Filled"
+                           Color="Color.Error"
+                           StartIcon="@Icons.Material.Filled.DeleteSweep"
+                           OnClick="BulkDelete">
+                    선택 일괄 삭제 (ExecuteDelete)
+                </MudButton>
+            </div>
+        </div>
+    </MudAlert>
+}
+
+<!-- MudDataGrid 서버사이드 페이징 (ServerData) -->
+<MudPaper Elevation="1">
+    <MudDataGrid @ref="_dataGrid"
+                 T="CustomerDto"
+                 ServerData="LoadServerData"
+                 MultiSelection="true"
+                 @bind-SelectedItems="_selectedCustomers"
+                 Hover="true"
+                 Dense="true"
+                 Bordered="true"
+                 Striped="true"
+                 Elevation="0"
+                 LoadingProgressColor="Color.Primary">
+        <Columns>
+            <SelectColumn T="CustomerDto" />
+
+            <PropertyColumn Property="x => x.CustId" Title="고객 ID (CUST_ID)" Sortable="true">
+                <CellTemplate>
+                    <MudText Typo="Typo.body2" Class="font-weight-bold" Color="Color.Primary">
+                        @context.Item.CustId
+                    </MudText>
+                </CellTemplate>
+            </PropertyColumn>
+
+            <PropertyColumn Property="x => x.CustNm" Title="고객명 (CUST_NM)" Sortable="true" />
+
+            <TemplateColumn Title="비밀번호 해시 (PASSWD_HASH)">
+                <CellTemplate>
+                    <MudTooltip Text="@context.Item.PasswdHash">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Dark">
+                            @context.Item.MaskedHash
+                        </MudChip>
+                    </MudTooltip>
+                </CellTemplate>
+            </TemplateColumn>
+
+            <TemplateColumn Title="관리" CellClass="d-flex justify-end gap-1">
+                <CellTemplate>
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => OpenEditDialog(context.Item))"
+                                   title="수정" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                   Size="Size.Small"
+                                   Color="Color.Error"
+                                   OnClick="@(() => DeleteSingle(context.Item))"
+                                   title="삭제" />
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+
+        <PagerContent>
+            <MudDataGridPager T="CustomerDto"
+                              RowsPerPageString="페이지당 행 수:"
+                              InfoFormat="{first_item}-{last_item} / 전체 {all_items}명" />
+        </PagerContent>
+    </MudDataGrid>
+</MudPaper>

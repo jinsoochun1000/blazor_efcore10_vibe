@@ -1,0 +1,164 @@
+@page "/"
+
+
+<PageTitle>대시보드 - Blazor EF Core 10 CRUD</PageTitle>
+
+<!-- 상단 환영 히어로 배너 -->
+<MudPaper Elevation="0" Class="pa-6 mb-6" Style="background: linear-gradient(135deg, #1E40AF 0%, #0D9488 100%); color: white; border-radius: 12px;">
+    <MudGrid Class="align-center">
+        <MudItem xs="12" md="8">
+            <MudText Typo="Typo.h4" Class="font-weight-bold mb-2">
+                Blazor Web App & EF Core 10 엔터프라이즈 CRUD
+            </MudText>
+            <MudText Typo="Typo.body1" Class="mb-4" Style="opacity: 0.95;">
+                Dapper 없는 순수 <strong>Entity Framework Core 10</strong> 전용 아키텍처 기반의 고성능 실무형 데모 시스템입니다.
+            </MudText>
+            <div class="d-flex gap-2 flex-wrap">
+                <MudChip T="string" Color="Color.Surface" Size="Size.Small" Variant="Variant.Filled">.NET 10 LTS</MudChip>
+                <MudChip T="string" Color="Color.Surface" Size="Size.Small" Variant="Variant.Filled">EF Core 10.0</MudChip>
+                <MudChip T="string" Color="Color.Surface" Size="Size.Small" Variant="Variant.Filled">MS-SQL 2025</MudChip>
+                <MudChip T="string" Color="Color.Surface" Size="Size.Small" Variant="Variant.Filled">MudBlazor 9.x</MudChip>
+                <MudChip T="string" Color="Color.Surface" Size="Size.Small" Variant="Variant.Filled">클린 아키텍처 4계층</MudChip>
+            </div>
+        </MudItem>
+        <MudItem xs="12" md="4" Class="d-flex justify-md-end justify-start gap-2 flex-wrap">
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Warning" 
+                       StartIcon="@Icons.Material.Filled.Inventory2"
+                       Href="products">
+                상품 관리
+            </MudButton>
+            <MudButton Variant="Variant.Filled" 
+                       Color="Color.Info" 
+                       StartIcon="@Icons.Material.Filled.People"
+                       Href="customers">
+                고객 관리
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- 통계 메트릭 카드 -->
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else if (_summary != null)
+{
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 d-flex align-center justify-space-between" Style="border-left: 5px solid #1E40AF;">
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">총 등록 상품</MudText>
+                    <MudText Typo="Typo.h5" Class="font-weight-bold">@_summary.TotalProducts.ToString("N0")개</MudText>
+                </div>
+                <MudAvatar Color="Color.Primary" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.Inventory2" />
+                </MudAvatar>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 d-flex align-center justify-space-between" Style="border-left: 5px solid #10B981;">
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">정상 판매중 상품</MudText>
+                    <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Success">@_summary.ActiveProducts.ToString("N0")개</MudText>
+                </div>
+                <MudAvatar Color="Color.Success" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" />
+                </MudAvatar>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 d-flex align-center justify-space-between" Style="border-left: 5px solid #6366F1;">
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">등록 카테고리</MudText>
+                    <MudText Typo="Typo.h5" Class="font-weight-bold">@_summary.TotalCategories.ToString("N0")개</MudText>
+                </div>
+                <MudAvatar Color="Color.Info" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.Category" />
+                </MudAvatar>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 d-flex align-center justify-space-between" Style="border-left: 5px solid #EC4899;">
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">등록 고객 (TB_CUST)</MudText>
+                    <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Secondary">@_summary.TotalCustomers.ToString("N0")명</MudText>
+                </div>
+                <MudAvatar Color="Color.Secondary" Variant="Variant.Filled">
+                    <MudIcon Icon="@Icons.Material.Filled.People" />
+                </MudAvatar>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudPaper Elevation="1" Class="pa-4">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">총 재고 수량</MudText>
+                <MudText Typo="Typo.h5" Class="font-weight-bold">@_summary.TotalStockUnits.ToString("N0")개</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudPaper Elevation="1" Class="pa-4">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">총 재고자산 평가액 (원)</MudText>
+                <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+                    @_summary.TotalInventoryValue.ToString("N0")원
+                </MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+<!-- 핵심 아키텍처 안내 섹션 -->
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="6">
+        <MudCard Elevation="1">
+            <MudCardHeader>
+                <CardHeaderAvatar>
+                    <MudAvatar Color="Color.Primary">
+                        <MudIcon Icon="@Icons.Material.Filled.Architecture" />
+                    </MudAvatar>
+                </CardHeaderAvatar>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">표준 클린 아키텍처 4대 프로젝트</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">단일 솔루션 내 완벽한 계층 분리</MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudCardContent>
+                <MudList T="string" Dense="true">
+                    <MudListItem Icon="@Icons.Material.Filled.Folder" Text="CleanBlazorEfCore.Domain : 순수 POCO 엔티티, ComplexProperty 값 객체, Enums" />
+                    <MudListItem Icon="@Icons.Material.Filled.Folder" Text="CleanBlazorEfCore.Application : DTO, PagedResult, 비즈니스 서비스 규약 인터페이스" />
+                    <MudListItem Icon="@Icons.Material.Filled.Folder" Text="CleanBlazorEfCore.Infrastructure : EF Core 10 DbContext, Fluent API, DatabaseInitializer" />
+                    <MudListItem Icon="@Icons.Material.Filled.Folder" Text="CleanBlazorEfCore.Web : Blazor InteractiveServer, MudBlazor 9.x, 반응형 UI" />
+                </MudList>
+            </MudCardContent>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudCard Elevation="1">
+            <MudCardHeader>
+                <CardHeaderAvatar>
+                    <MudAvatar Color="Color.Secondary">
+                        <MudIcon Icon="@Icons.Material.Filled.ElectricBolt" />
+                    </MudAvatar>
+                </CardHeaderAvatar>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">EF Core 10 주요 검증 모범사례</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Blazor InteractiveServer 최적화 패턴</MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudCardContent>
+                <MudList T="string" Dense="true">
+                    <MudListItem Icon="@Icons.Material.Filled.Check" Text="IDbContextFactory<T> 짧은 수명 주기 (Circuit 스레드 충돌 방지)" />
+                    <MudListItem Icon="@Icons.Material.Filled.Check" Text="MudDataGrid ServerData 연동 서버사이드 페이징 (AsNoTracking 적용)" />
+                    <MudListItem Icon="@Icons.Material.Filled.Check" Text="ExecuteUpdateAsync / ExecuteDeleteAsync 벌크 SQL 직접 실행" />
+                    <MudListItem Icon="@Icons.Material.Filled.Check" Text="ComplexProperty (값 객체 ProductPricing 컬럼 캡슐화)" />
+                </MudList>
+            </MudCardContent>
+        </MudCard>
+    </MudItem>
+</MudGrid>

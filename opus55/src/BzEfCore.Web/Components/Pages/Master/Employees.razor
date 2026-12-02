@@ -1,0 +1,483 @@
+@page "/master/employees"
+@inject IEmployeeService EmployeeService
+@inject IDepartmentService DeptService
+@inject ICommonCodeService CodeService
+@inject ISnackbar Snackbar
+
+<PageTitle>사원 관리 (TB_EMP) - BzEfCore Enterprise</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-2">
+    <div>
+        <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+            <MudIcon Icon="@Icons.Material.Filled.Badge" Class="mr-2" Size="Size.Medium" />
+            사원 통합 관리 (TB_EMP)
+        </MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            EF Core 10 ServerData 서버 사이드 페이징/정렬, ExecuteUpdateAsync 벌크 갱신, ComplexProperty(주소), Soft Delete 검증
+        </MudText>
+    </div>
+    <div class="d-flex gap-2">
+        <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.TrendingUp" OnClick="OpenBulkSalaryDialog">
+            부서별 급여 일괄조정
+        </MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.PersonAdd" OnClick="OpenCreateDialog">
+            신규 사원 등록
+        </MudButton>
+    </div>
+</div>
+
+<!-- 검색 및 필터 바 -->
+<MudPaper Elevation="1" Class="pa-3 mb-3" Style="border-radius: 8px;">
+    <MudGrid Spacing="1" Class="align-center">
+        <MudItem xs="12" sm="3">
+            <MudTextField @bind-Value="_searchText" Placeholder="사번, 성명, 이메일, 주소 검색"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Margin="Margin.Dense" Immediate="false" OnKeyDown="OnSearchKeyDown" />
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="int?" @bind-Value="_selectedDeptId" Label="부서 필터" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="int?" Value="@((int?)null)">전체 부서</MudSelectItem>
+                @foreach (var d in _departments)
+                {
+                    <MudSelectItem T="int?" Value="@((int?)d.Id)">@d.DeptName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedPosition" Label="직급 필터" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 직급</MudSelectItem>
+                @foreach (var p in _positions)
+                {
+                    <MudSelectItem T="string" Value="@p.Code">@p.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedStatus" Label="재직상태" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 상태</MudSelectItem>
+                @foreach (var s in _statuses)
+                {
+                    <MudSelectItem T="string" Value="@s.Code">@s.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="3" Class="d-flex align-center justify-end gap-2">
+            <MudCheckBox @bind-Value="_includeDeleted" Label="삭제사원 포함" Size="Size.Small" Color="Color.Secondary" Dense="true" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ReloadGrid">
+                조회
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- 벌크 작업 액션 바 (체크박스 선택 시 표시) -->
+@if (_selectedItems != null && _selectedItems.Count > 0)
+{
+    <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-3 d-flex align-center justify-space-between" Style="background: #e0f2fe; border: 1px solid #7dd3fc;">
+        <div>
+            선택된 사원: <strong>@(_selectedItems.Count)명</strong> (EF Core 10 ExecuteUpdateAsync 직접 벌크 갱신)
+        </div>
+        <div class="d-flex gap-2">
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Info" OnClick="OpenBulkDeptDialog">
+                부서 일괄 이동
+            </MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" OnClick="@(() => BulkUpdateStatusAsync("LEAVE"))">
+                일괄 휴직 처리
+            </MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => BulkUpdateStatusAsync("ACTIVE"))">
+                일괄 재직 복귀
+            </MudButton>
+        </div>
+    </MudAlert>
+}
+
+<!-- 엔터프라이즈 촘촘한(Dense) ServerData 데이터 그리드 -->
+<MudTable @ref="_table" ServerData="LoadServerData" MultiSelection="true" @bind-SelectedItems="_selectedItems"
+          Hover="true" Dense="true" Elevation="1" Outlined="true" Class="dense-grid">
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="EmpNo" T="Employee">사번</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="EmpName" T="Employee">성명 (영문)</MudTableSortLabel></MudTh>
+        <MudTh>소속부서</MudTh>
+        <MudTh><MudTableSortLabel SortLabel="PositionCode" T="Employee">직급</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="StatusCode" T="Employee">재직상태</MudTableSortLabel></MudTh>
+        <MudTh>연락처</MudTh>
+        <MudTh>이메일</MudTh>
+        <MudTh><MudTableSortLabel SortLabel="HireDate" T="Employee">입사일자</MudTableSortLabel></MudTh>
+        <MudTh Style="text-align: right;"><MudTableSortLabel SortLabel="Salary" T="Employee">연봉</MudTableSortLabel></MudTh>
+        <MudTh>주소 (ComplexProperty)</MudTh>
+        <MudTh Style="text-align: center;">관리</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="사번" Class="font-weight-bold">@context.EmpNo</MudTd>
+        <MudTd DataLabel="성명">
+            @context.EmpName
+            @if (!string.IsNullOrEmpty(context.EmpNameEn))
+            {
+                <span style="color: #64748b; font-size: 0.75rem;">(@context.EmpNameEn)</span>
+            }
+            @if (context.IsDeleted)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Class="ml-1">삭제됨</MudChip>
+            }
+        </MudTd>
+        <MudTd DataLabel="소속부서">@context.Dept?.DeptName</MudTd>
+        <MudTd DataLabel="직급">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                @GetPositionName(context.PositionCode)
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="재직상태">
+            <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.StatusCode)" Variant="Variant.Filled">
+                @GetStatusName(context.StatusCode)
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="연락처">@context.Phone</MudTd>
+        <MudTd DataLabel="이메일">@context.Email</MudTd>
+        <MudTd DataLabel="입사일자">@context.HireDate.ToString("yyyy-MM-dd")</MudTd>
+        <MudTd DataLabel="연봉" Style="text-align: right; font-weight: 600;">
+            ₩@context.Salary.ToString("N0")
+        </MudTd>
+        <MudTd DataLabel="주소" Style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            @context.Address.Address1 @context.Address.Address2
+        </MudTd>
+        <MudTd DataLabel="관리" Style="text-align: center;">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                           OnClick="@(() => OpenEditDialog(context))" />
+            @if (!context.IsDeleted)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => SoftDeleteAsync(context))" />
+            }
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="[10, 20, 50, 100]" RowsPerPageString="페이지당 행 수:" />
+    </PagerContent>
+</MudTable>
+
+<!-- 사원 등록/수정 다이얼로그 (낙관적 동시성 검증 포함) -->
+<MudDialog @bind-Visible="_isEditDialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_editingEmployee.Id == 0 ? "신규 사원 등록" : $"사원 정보 수정 - {_editingEmployee.EmpName} ({_editingEmployee.EmpNo})")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="1">
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingEmployee.EmpNo" Label="사번" Required="true" Margin="Margin.Dense" Disabled="@(_editingEmployee.Id != 0)" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingEmployee.EmpName" Label="성명" Required="true" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingEmployee.EmpNameEn" Label="영문 성명" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudSelect T="int" @bind-Value="_editingEmployee.DeptId" Label="부서" Required="true" Margin="Margin.Dense">
+                    @foreach (var d in _departments)
+                    {
+                        <MudSelectItem T="int" Value="@d.Id">@d.DeptName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6">
+                <MudSelect T="string" @bind-Value="_editingEmployee.PositionCode" Label="직급" Required="true" Margin="Margin.Dense">
+                    @foreach (var p in _positions)
+                    {
+                        <MudSelectItem T="string" Value="@p.Code">@p.CodeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6">
+                <MudSelect T="string" @bind-Value="_editingEmployee.StatusCode" Label="재직상태" Required="true" Margin="Margin.Dense">
+                    @foreach (var s in _statuses)
+                    {
+                        <MudSelectItem T="string" Value="@s.Code">@s.CodeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingEmployee.Email" Label="이메일" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingEmployee.Phone" Label="전화번호" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_editingEmployee.Salary" Label="연봉(원)" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingEmployee.Address.ZipCode" Label="우편번호" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_editingEmployee.Address.Address1" Label="기본 주소" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_editingEmployee.Address.Address2" Label="상세 주소" Margin="Margin.Dense" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isEditDialogOpen = false)">취소</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveEmployeeAsync">저장</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<!-- 일괄 부서 이동 다이얼로그 -->
+<MudDialog @bind-Visible="_isBulkDeptDialogOpen" Options="_smallDialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">선택 사원 부서 일괄 이동</MudText></TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-2">선택된 @(_selectedItems.Count)명의 소속 부서를 일괄 변경합니다.</MudText>
+        <MudSelect T="int" @bind-Value="_targetBulkDeptId" Label="이동할 부서" Margin="Margin.Dense">
+            @foreach (var d in _departments)
+            {
+                <MudSelectItem T="int" Value="@d.Id">@d.DeptName</MudSelectItem>
+            }
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isBulkDeptDialogOpen = false)">취소</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ExecuteBulkDeptMoveAsync">실행</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<!-- 부서별 급여 일괄조정 다이얼로그 -->
+<MudDialog @bind-Visible="_isBulkSalaryDialogOpen" Options="_smallDialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">부서별 급여 일괄 조정 (ExecuteUpdateAsync)</MudText></TitleContent>
+    <DialogContent>
+        <MudSelect T="int" @bind-Value="_salaryDeptId" Label="대상 부서" Margin="Margin.Dense">
+            @foreach (var d in _departments)
+            {
+                <MudSelectItem T="int" Value="@d.Id">@d.DeptName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="_salaryPercentage" Label="인상률 (%)" Min="-20" Max="50" Margin="Margin.Dense" Class="mt-2" />
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            * 해당 부서 재직 중인 모든 사원의 급여가 SQL Server 상에서 즉시 일괄 연산되어 업데이트됩니다.
+        </MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isBulkSalaryDialogOpen = false)">취소</MudButton>
+        <MudButton Color="Color.Warning" Variant="Variant.Filled" OnClick="ExecuteBulkSalaryAsync">일괄 인상 적용</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudTable<Employee> _table = null!;
+    private HashSet<Employee> _selectedItems = [];
+
+    private string? _searchText;
+    private int? _selectedDeptId;
+    private string? _selectedPosition;
+    private string? _selectedStatus;
+    private bool _includeDeleted;
+
+    private List<DepartmentDto> _departments = [];
+    private List<CommCode> _positions = [];
+    private List<CommCode> _statuses = [];
+
+    private bool _isEditDialogOpen;
+    private Employee _editingEmployee = new();
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+    private readonly DialogOptions _smallDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    private bool _isBulkDeptDialogOpen;
+    private int _targetBulkDeptId;
+
+    private bool _isBulkSalaryDialogOpen;
+    private int _salaryDeptId;
+    private decimal _salaryPercentage = 5m;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _departments = await DeptService.GetAllDepartmentsAsync();
+        _positions = await CodeService.GetCodesByGroupAsync(CodeGroups.Position);
+        _statuses = await CodeService.GetCodesByGroupAsync(CodeGroups.EmpStatus);
+    }
+
+    private async Task<TableData<Employee>> LoadServerData(TableState state, CancellationToken token)
+    {
+        var filter = new EmployeeFilterDto
+        {
+            Page = state.Page,
+            PageSize = state.PageSize,
+            SortBy = state.SortLabel,
+            SortDescending = state.SortDirection == SortDirection.Descending,
+            SearchText = _searchText,
+            DeptId = _selectedDeptId,
+            PositionCode = _selectedPosition,
+            StatusCode = _selectedStatus,
+            IncludeDeleted = _includeDeleted
+        };
+
+        var result = await EmployeeService.GetEmployeesAsync(filter);
+        return new TableData<Employee>
+        {
+            Items = result.Items,
+            TotalItems = result.TotalCount
+        };
+    }
+
+    private void ReloadGrid()
+    {
+        _table.ReloadServerData();
+    }
+
+    private void OnSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") ReloadGrid();
+    }
+
+    private void OpenCreateDialog()
+    {
+        _editingEmployee = new Employee
+        {
+            EmpNo = DateTime.Now.ToString("yyyyMMddHHmm"),
+            DeptId = _departments.FirstOrDefault()?.Id ?? 1,
+            PositionCode = "POS01",
+            StatusCode = EmpStatuses.Active,
+            HireDate = DateOnly.FromDateTime(DateTime.Today),
+            Salary = 35_000_000m,
+            Address = new()
+        };
+        _isEditDialogOpen = true;
+    }
+
+    private void OpenEditDialog(Employee emp)
+    {
+        // 얕은 복사로 폼 바인딩
+        _editingEmployee = new Employee
+        {
+            Id = emp.Id,
+            EmpNo = emp.EmpNo,
+            EmpName = emp.EmpName,
+            EmpNameEn = emp.EmpNameEn,
+            DeptId = emp.DeptId,
+            PositionCode = emp.PositionCode,
+            StatusCode = emp.StatusCode,
+            Email = emp.Email,
+            Phone = emp.Phone,
+            HireDate = emp.HireDate,
+            BirthDate = emp.BirthDate,
+            Salary = emp.Salary,
+            RowVersion = emp.RowVersion,
+            Address = new()
+            {
+                ZipCode = emp.Address.ZipCode,
+                Address1 = emp.Address.Address1,
+                Address2 = emp.Address.Address2
+            }
+        };
+        _isEditDialogOpen = true;
+    }
+
+    private async Task SaveEmployeeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editingEmployee.EmpName) || string.IsNullOrWhiteSpace(_editingEmployee.EmpNo))
+        {
+            Snackbar.Add("사번과 성명을 입력하세요.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            await EmployeeService.SaveEmployeeAsync(_editingEmployee);
+            Snackbar.Add("사원 정보가 성공적으로 저장되었습니다.", Severity.Success);
+            _isEditDialogOpen = false;
+            ReloadGrid();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task SoftDeleteAsync(Employee emp)
+    {
+        try
+        {
+            await EmployeeService.SoftDeleteEmployeeAsync(emp.Id);
+            Snackbar.Add($"사원 [{emp.EmpName}] 논리삭제 처리 완료 (ExecuteUpdateAsync)", Severity.Info);
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"삭제 오류: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenBulkDeptDialog()
+    {
+        _targetBulkDeptId = _departments.FirstOrDefault()?.Id ?? 1;
+        _isBulkDeptDialogOpen = true;
+    }
+
+    private async Task ExecuteBulkDeptMoveAsync()
+    {
+        try
+        {
+            var ids = _selectedItems.Select(e => e.Id);
+            int count = await EmployeeService.BulkUpdateDepartmentAsync(ids, newDeptId: _targetBulkDeptId);
+            Snackbar.Add($"{count}명의 사원이 새 부서로 일괄 이동되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _isBulkDeptDialogOpen = false;
+            _selectedItems.Clear();
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"일괄 부서 이동 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task BulkUpdateStatusAsync(string newStatus)
+    {
+        try
+        {
+            var ids = _selectedItems.Select(e => e.Id);
+            int count = await EmployeeService.BulkUpdateStatusAsync(ids, newStatus);
+            Snackbar.Add($"{count}명의 사원 상태가 일괄 변경되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _selectedItems.Clear();
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"상태 일괄 변경 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenBulkSalaryDialog()
+    {
+        _salaryDeptId = _departments.FirstOrDefault()?.Id ?? 1;
+        _isBulkSalaryDialogOpen = true;
+    }
+
+    private async Task ExecuteBulkSalaryAsync()
+    {
+        try
+        {
+            int count = await EmployeeService.BulkUpdateSalaryAsync(_salaryDeptId, _salaryPercentage);
+            Snackbar.Add($"해당 부서 {count}명의 급여가 {_salaryPercentage}% 일괄 조정되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _isBulkSalaryDialogOpen = false;
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"급여 일괄 조정 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private string GetPositionName(string code) =>
+        _positions.FirstOrDefault(p => p.Code == code)?.CodeName ?? code;
+
+    private string GetStatusName(string code) =>
+        _statuses.FirstOrDefault(s => s.Code == code)?.CodeName ?? code;
+
+    private Color GetStatusColor(string code) => code switch
+    {
+        EmpStatuses.Active => Color.Success,
+        EmpStatuses.Probation => Color.Info,
+        EmpStatuses.Leave => Color.Warning,
+        EmpStatuses.Retired => Color.Default,
+        _ => Color.Default
+    };
+}

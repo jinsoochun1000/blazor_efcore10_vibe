@@ -1,0 +1,197 @@
+@page "/"
+@rendermode InteractiveServer
+
+<PageTitle>대시보드 - EF Core 10 & MS-SQL 2025 튜토리얼</PageTitle>
+
+<MudText Typo="Typo.h5" Class="fw-bold mb-1">
+    <MudIcon Icon="@Icons.Material.Filled.Dashboard" Class="mr-2 vertical-align-middle" Color="Color.Primary" />
+    EF Core 10 엔터프라이즈 아키텍처 대시보드
+</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-6">
+    Entity Framework Core 10 최신 기능(ComplexProperty, ToJson, ExecuteUpdate, ExecuteDelete, 동시성 제어)과 MS-SQL 2025 통합 검증 튜토리얼
+</MudText>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-6" />
+}
+else
+{
+    <!-- KPI 요약 카드 그리드 -->
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 d-flex align-center">
+                <MudAvatar Color="Color.Primary" Variant="Variant.Filled" Size="Size.Large" Class="mr-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Inventory2" />
+                </MudAvatar>
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">총 등록 상품</MudText>
+                    <MudText Typo="Typo.h5" Class="fw-bold">@_stats.TotalProducts.ToString("N0") 건</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Success">판매중: @_stats.SaleProducts 건</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 d-flex align-center">
+                <MudAvatar Color="Color.Secondary" Variant="Variant.Filled" Size="Size.Large" Class="mr-4">
+                    <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" />
+                </MudAvatar>
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">누적 주문 건수</MudText>
+                    <MudText Typo="Typo.h5" Class="fw-bold">@_stats.TotalOrders.ToString("N0") 건</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Info">1:N 연관관계 매핑</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 d-flex align-center">
+                <MudAvatar Color="Color.Success" Variant="Variant.Filled" Size="Size.Large" Class="mr-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Payments" />
+                </MudAvatar>
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">총 주문 누적액</MudText>
+                    <MudText Typo="Typo.h5" Class="fw-bold">@_stats.TotalSalesAmount.ToString("N0") 원</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">정밀 Decimal(18,2)</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="2" Class="pa-4 d-flex align-center">
+                <MudAvatar Color="Color.Warning" Variant="Variant.Filled" Size="Size.Large" Class="mr-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Terminal" />
+                </MudAvatar>
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">EF Core 실행 로그</MudText>
+                    <MudText Typo="Typo.h5" Class="fw-bold">@_stats.TotalAuditLogs.ToString("N0") 회</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Warning">벌크/동시성/JSON</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- EF Core 10 핵심 아키텍처 안내 카드 -->
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" md="7">
+            <MudCard Elevation="2" Class="h-100">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Color="Color.Primary" Variant="Variant.Outlined">
+                            <MudIcon Icon="@Icons.Material.Filled.Architecture" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">EF Core 10 핵심 설계 아키텍처</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Blazor InteractiveServer 전용 모범 사례 적용</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudList T="string" Dense="true" ReadOnly="true">
+                        <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                            <MudText Typo="Typo.body2">
+                                <b>IDbContextFactory&lt;AppDbContext&gt;</b>: 멀티스레드 회선 충돌 방지 및 단기 수명주기(<code>await using</code>) 관리
+                            </MudText>
+                        </MudListItem>
+                        <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                            <MudText Typo="Typo.body2">
+                                <b>ComplexProperty (값 객체)</b>: 배송지(<code>ShippingAddress</code>), 공급처(<code>SupplierContact</code>) 복합 속성 매핑
+                            </MudText>
+                        </MudListItem>
+                        <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                            <MudText Typo="Typo.body2">
+                                <b>ToJson() JSON 컬럼</b>: MS-SQL 2025의 <code>NVARCHAR(MAX)</code>에 JSON 구조체(<code>Attributes</code>) 매핑 및 LINQ 쿼리
+                            </MudText>
+                        </MudListItem>
+                        <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                            <MudText Typo="Typo.body2">
+                                <b>ExecuteUpdateAsync / ExecuteDeleteAsync</b>: 대량 데이터 처리 시 인메모리 엔티티 로딩 없이 초고속 DB 직접 실행
+                            </MudText>
+                        </MudListItem>
+                        <MudListItem Icon="@Icons.Material.Filled.CheckCircle" IconColor="Color.Success">
+                            <MudText Typo="Typo.body2">
+                                <b>낙관적 동시성 제어</b>: SQL Server <code>ROWVERSION</code> 토큰 기반 <code>DbUpdateConcurrencyException</code> 방어
+                            </MudText>
+                        </MudListItem>
+                    </MudList>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Science" Href="efcore-lab">
+                        EF Core 10 기능 연구소 바로가기
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        <MudItem xs="12" md="5">
+            <MudCard Elevation="2" Class="h-100">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Color="Color.Secondary" Variant="Variant.Outlined">
+                            <MudIcon Icon="@Icons.Material.Filled.Storage" />
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">MS-SQL Server 2025 접속 환경</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">엔터프라이즈 데이터베이스 인프라 사양</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <div class="sql-terminal-box mb-3">
+                        <div><b>Server:</b> 192.168.45.2,1433</div>
+                        <div><b>Database:</b> BZEFCORE2</div>
+                        <div><b>User:</b> BZEFCORE2</div>
+                        <div><b>Status:</b> Connected (TCP Success)</div>
+                        <div><b>Architecture:</b> EF Core 10 Exclusive (No Dapper)</div>
+                    </div>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        본 튜토리얼은 Dapper를 배제하고 순수 <b>EF Core 10 Code-First</b>만으로 엔터프라이즈 성능과 안정성을 극대화하도록 구성되었습니다.
+                    </MudText>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Refresh" OnClick="@RefreshStatsAsync">
+                        통계 새로고침
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+
+    <!-- 최근 실행 감사 로그 요약 테이블 -->
+    <MudPaper Elevation="2" Class="pa-4">
+        <div class="d-flex align-center justify-space-between mb-3">
+            <MudText Typo="Typo.h6" Class="fw-bold">
+                <MudIcon Icon="@Icons.Material.Filled.History" Class="mr-2 vertical-align-middle" Color="Color.Info" />
+                최근 EF Core 10 작업 이력
+            </MudText>
+            <MudButton Variant="Variant.Text" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward" Href="audit-logs">
+                전체 로그 보기
+            </MudButton>
+        </div>
+
+        <MudTable Items="_recentLogs" Dense="true" Hover="true" Elevation="0">
+            <HeaderContent>
+                <MudTh>연산 유형</MudTh>
+                <MudTh>작업 설명</MudTh>
+                <MudTh>영향 행 수</MudTh>
+                <MudTh>소요 시간</MudTh>
+                <MudTh>실행 시각 (UTC)</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="연산 유형">
+                    <MudChip T="string" Size="Size.Small" Color="@GetChipColor(context.OperationType)" Variant="Variant.Filled">
+                        @context.OperationType
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="작업 설명">@context.Description</MudTd>
+                <MudTd DataLabel="영향 행 수"><b>@context.AffectedRows 건</b></MudTd>
+                <MudTd DataLabel="소요 시간">@context.ElapsedMilliseconds ms</MudTd>
+                <MudTd DataLabel="실행 시각">@context.ExecutedAt.ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2" Class="pa-4 text-center mud-text-secondary">기록된 실행 감사 로그가 없습니다.</MudText>
+            </NoRecordsContent>
+        </MudTable>
+    </MudPaper>
+}

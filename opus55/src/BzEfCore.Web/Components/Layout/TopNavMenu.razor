@@ -1,0 +1,110 @@
+@inject NavigationManager Navigation
+
+<div class="d-flex align-center gap-1 flex-wrap">
+    <!-- 1단계: 대시보드 바로가기 -->
+    <MudButton Href="/"
+               Variant="Variant.Text"
+               Color="Color.Inherit"
+               StartIcon="@Icons.Material.Filled.Dashboard"
+               Class="top-nav-btn"
+               Size="Size.Small">
+        종합 대시보드
+    </MudButton>
+
+    <!-- 1단계: 기준정보 드롭다운 -->
+    <MudMenu Label="기준정보 (Master)"
+             StartIcon="@Icons.Material.Filled.FolderShared"
+             EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+             Color="Color.Inherit"
+             Variant="Variant.Text"
+             Class="top-nav-btn"
+             AnchorOrigin="Origin.BottomLeft"
+             TransformOrigin="Origin.TopLeft"
+             Dense="true"
+             PopoverClass="top-nav-dropdown-popover">
+        <div class="px-3 py-1 nav-dropdown-section-title">
+            <MudIcon Icon="@Icons.Material.Filled.SettingsSuggest" Size="Size.Small" Class="mr-1" />
+            기준 데이터 및 공통 체계
+        </div>
+        <MudMenuItem Href="/master/codes" Icon="@Icons.Material.Filled.Pin" IconColor="Color.Primary">
+            공통코드 관리 (TB_COMM_)
+        </MudMenuItem>
+
+        <MudDivider Class="my-1" />
+
+        <!-- 2단계 중첩 서브메뉴: 조직 및 인사 체계 -->
+        <MudMenu Label="조직 및 인사 체계"
+                 Icon="@Icons.Material.Filled.AccountTree"
+                 IconColor="Color.Secondary"
+                 Dense="true"
+                 EndIcon="@Icons.Material.Filled.ChevronRight"
+                 AnchorOrigin="Origin.TopRight"
+                 TransformOrigin="Origin.TopLeft">
+            <div class="px-3 py-1 nav-dropdown-section-title">
+                <MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" Class="mr-1" />
+                조직 및 임직원 정보
+            </div>
+            <MudMenuItem Href="/master/departments" Icon="@Icons.Material.Filled.CorporateFare" IconColor="Color.Secondary">
+                부서 조직도 (TB_DEPT)
+            </MudMenuItem>
+            <MudMenuItem Href="/master/employees" Icon="@Icons.Material.Filled.PeopleAlt" IconColor="Color.Secondary">
+                사원 관리 (TB_EMP)
+            </MudMenuItem>
+        </MudMenu>
+
+        <MudDivider Class="my-1" />
+
+        <MudMenuItem Href="/sales/customers" Icon="@Icons.Material.Filled.Business" IconColor="Color.Info">
+            고객사 관리 (TB_CUSTOMER)
+        </MudMenuItem>
+    </MudMenu>
+
+    <!-- 1단계: 영업/물류 드롭다운 -->
+    <MudMenu Label="영업/물류 (Sales & SCM)"
+             StartIcon="@Icons.Material.Filled.ShoppingCart"
+             EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+             Color="Color.Inherit"
+             Variant="Variant.Text"
+             Class="top-nav-btn"
+             AnchorOrigin="Origin.BottomLeft"
+             TransformOrigin="Origin.TopLeft"
+             Dense="true"
+             PopoverClass="top-nav-dropdown-popover">
+        <div class="px-3 py-1 nav-dropdown-section-title">
+            <MudIcon Icon="@Icons.Material.Filled.Storefront" Size="Size.Small" Class="mr-1" />
+            공급망 및 상품/주문 관리
+        </div>
+        <MudMenuItem Href="/sales/products" Icon="@Icons.Material.Filled.Inventory2" IconColor="Color.Success">
+            상품 카탈로그 (TB_PRODUCT)
+        </MudMenuItem>
+        <MudMenuItem Href="/sales/orders" Icon="@Icons.Material.Filled.ReceiptLong" IconColor="Color.Tertiary">
+            주문 관리 (TB_ORDER)
+        </MudMenuItem>
+    </MudMenu>
+
+    <!-- 1단계: EF Core 10 검증소 드롭다운 -->
+    <MudMenu Label="EF Core 10 튜토리얼 (Lab)"
+             StartIcon="@Icons.Material.Filled.School"
+             EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+             Color="Color.Inherit"
+             Variant="Variant.Text"
+             Class="top-nav-btn"
+             AnchorOrigin="Origin.BottomLeft"
+             TransformOrigin="Origin.TopLeft"
+             Dense="true"
+             PopoverClass="top-nav-dropdown-popover">
+        <div class="px-3 py-1 nav-dropdown-section-title">
+            <MudIcon Icon="@Icons.Material.Filled.Terminal" Size="Size.Small" Class="mr-1" />
+            엔터프라이즈 기능 검증 및 시딩
+        </div>
+        <MudMenuItem Href="/tutorial/efcore10" Icon="@Icons.Material.Filled.Science" IconColor="Color.Warning">
+            EF Core 10 기능 검증소 (Lab)
+        </MudMenuItem>
+        <MudMenuItem Href="/admin/seed" Icon="@Icons.Material.Filled.CloudSync" IconColor="Color.Error">
+            대량 기초 데이터 시딩기 (Admin Seed)
+        </MudMenuItem>
+    </MudMenu>
+</div>
+
+@code {
+}

@@ -1,0 +1,84 @@
+@namespace CleanBlazorEfCore.Web.Components.Dialogs
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6" Class="d-flex align-center gap-2">
+            <MudIcon Icon="@(IsEdit ? Icons.Material.Filled.Edit : Icons.Material.Filled.PersonAdd)" Color="Color.Primary" />
+            @(IsEdit ? "고객 정보 수정" : "신규 고객 등록")
+        </MudText>
+    </TitleContent>
+
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_isFormValid">
+            <MudGrid Spacing="2">
+                <!-- 고객 ID (신규 등록 시 입력, 수정 시 비활성화) -->
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.CustId"
+                                  Label="고객 ID (CUST_ID)"
+                                  Placeholder="영문, 숫자 3~50자"
+                                  Required="true"
+                                  RequiredError="고객 ID는 필수 입력 항목입니다."
+                                  ReadOnly="IsEdit"
+                                  Disabled="IsEdit"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Badge"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  HelperText="@(IsEdit ? "고객 ID(PK)는 수정할 수 없습니다." : "영문 및 숫자 조합 (중복 불가)")" />
+                </MudItem>
+
+                <!-- 고객명 -->
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_model.CustNm"
+                                  Label="고객명 (CUST_NM)"
+                                  Placeholder="고객 성명 또는 상호명"
+                                  Required="true"
+                                  RequiredError="고객명은 필수 입력 항목입니다."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Person"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+
+                <!-- 비밀번호 -->
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="_password"
+                                  Label="@(IsEdit ? "변경할 비밀번호 (선택)" : "비밀번호 (필수)")"
+                                  Placeholder="@(IsEdit ? "변경 시에만 새 비밀번호를 입력하십시오." : "비밀번호 입력 (SHA256 해시 암호화 저장)")"
+                                  InputType="InputType.Password"
+                                  Required="@(!IsEdit)"
+                                  RequiredError="비밀번호는 필수 입력 항목입니다."
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Lock"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  HelperText="@(IsEdit ? "비워둘 경우 기존 비밀번호가 그대로 유지됩니다." : "4자 이상 입력해 주십시오.")" />
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Filled.FormatListBulleted"
+                   OnClick="Cancel">
+            목록
+        </MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Save"
+                   Disabled="@(!_isFormValid || _saving)"
+                   OnClick="Submit">
+            @if (_saving)
+            {
+                <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true" />
+                <span>저장 중...</span>
+            }
+            else
+            {
+                <span>저장</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>

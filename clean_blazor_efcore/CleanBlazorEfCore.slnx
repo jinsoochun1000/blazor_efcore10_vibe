@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CleanBlazorEfCore.Application/CleanBlazorEfCore.Application.csproj" />
+    <Project Path="src/CleanBlazorEfCore.Domain/CleanBlazorEfCore.Domain.csproj" />
+    <Project Path="src/CleanBlazorEfCore.Infrastructure/CleanBlazorEfCore.Infrastructure.csproj" />
+    <Project Path="src/CleanBlazorEfCore.Web/CleanBlazorEfCore.Web.csproj" />
+  </Folder>
+</Solution>

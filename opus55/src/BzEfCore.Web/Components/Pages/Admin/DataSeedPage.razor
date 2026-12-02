@@ -1,0 +1,147 @@
+@page "/admin/seed"
+@using Microsoft.EntityFrameworkCore
+@using BzEfCore.Web.Infrastructure.Data
+@using BzEfCore.Web.Infrastructure.Data.Seed
+@inject DataSeeder Seeder
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject ISnackbar Snackbar
+
+<PageTitle>대량 기초 데이터 시딩기 - BzEfCore Enterprise</PageTitle>
+
+<div class="mb-3">
+    <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+        <MudIcon Icon="@Icons.Material.Filled.CloudSync" Class="mr-2" Size="Size.Medium" />
+        대량 기초 데이터 시딩 관리자 (Massive Data Seeder)
+    </MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        중대형 엔터프라이즈 시스템 구축 및 실무 튜토리얼 검증을 위한 원클릭 데이터베이스 초기화 및 대량 기초 데이터 자동 생성
+    </MudText>
+</div>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudCard Elevation="1" Class="pa-4" Style="border-radius: 8px;">
+            <MudText Typo="Typo.subtitle1" Class="font-weight-bold mb-2">
+                시딩 실행 컨트롤러
+            </MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                공통코드(TB_COMM_), 부서계층(TB_DEPT), 사원(TB_EMP 200명+), 고객사(TB_CUSTOMER 120개사+),
+                상품(TB_PRODUCT 150개+), 주문 및 주문상세(TB_ORDER 650건+, 2000건+ 상세)를 생성합니다.
+            </MudText>
+
+            <div class="d-flex flex-column gap-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium"
+                           StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="@(() => ExecuteSeedAsync(false))"
+                           Disabled="_isSeeding">
+                    @(_isSeeding ? "데이터 시딩 중..." : "기초 데이터 시딩 (누락 데이터 보충)")
+                </MudButton>
+
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Medium"
+                           StartIcon="@Icons.Material.Filled.DeleteForever" OnClick="@(() => ExecuteSeedAsync(true))"
+                           Disabled="_isSeeding">
+                    전체 DB 재생성 & 대량 데이터 강제 초기화
+                </MudButton>
+            </div>
+
+            @if (_isSeeding)
+            {
+                <div class="mt-4">
+                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-2" />
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        SQL Server 2022에 대량의 기초 데이터를 일괄 등록하고 있습니다. 잠시만 기다려 주세요...
+                    </MudText>
+                </div>
+            }
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudCard Elevation="1" Class="pa-4" Style="border-radius: 8px;">
+            <div class="d-flex justify-space-between align-center mb-2">
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                    현재 데이터베이스 통계 현황 (BZEFCORE1)
+                </MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" OnClick="LoadCountsAsync" />
+            </div>
+
+            <MudList T="string" Dense="true">
+                <MudListItem Icon="@Icons.Material.Filled.Pin">
+                    공통코드 그룹 / 상세: <strong>@_commGroupCount 개 / @_commCodeCount 개</strong>
+                </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.AccountTree">
+                    부서 계층 구조: <strong>@_deptCount 개</strong>
+                </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.Badge">
+                    등록 사원 수: <strong>@_empCount.ToString("N0") 명</strong>
+                </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.Business">
+                    등록 고객사 수: <strong>@_custCount.ToString("N0") 개사</strong>
+                </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.Inventory2">
+                    등록 상품 및 카테고리: <strong>@_prodCatCount 개 카테고리 / @_prodCount.ToString("N0") 개 상품</strong>
+                </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ReceiptLong">
+                    등록 주문 및 상세: <strong>@_orderCount.ToString("N0") 건 주문 / @_orderItemCount.ToString("N0") 건 상세</strong>
+                </MudListItem>
+            </MudList>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private bool _isSeeding;
+    private int _commGroupCount;
+    private int _commCodeCount;
+    private int _deptCount;
+    private int _empCount;
+    private int _custCount;
+    private int _prodCatCount;
+    private int _prodCount;
+    private int _orderCount;
+    private int _orderItemCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCountsAsync();
+    }
+
+    private async Task LoadCountsAsync()
+    {
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            _commGroupCount = await db.CommCodeGroups.CountAsync();
+            _commCodeCount = await db.CommCodes.CountAsync();
+            _deptCount = await db.Departments.CountAsync();
+            _empCount = await db.Employees.IgnoreQueryFilters().CountAsync();
+            _custCount = await db.Customers.IgnoreQueryFilters().CountAsync();
+            _prodCatCount = await db.ProductCategories.CountAsync();
+            _prodCount = await db.Products.IgnoreQueryFilters().CountAsync();
+            _orderCount = await db.Orders.CountAsync();
+            _orderItemCount = await db.OrderItems.CountAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"카운트 조회 실패: {ex.Message}", Severity.Warning);
+        }
+    }
+
+    private async Task ExecuteSeedAsync(bool forceRecreate)
+    {
+        _isSeeding = true;
+        try
+        {
+            await Seeder.SeedAllAsync(forceRecreate);
+            Snackbar.Add("대량 기초 데이터 시딩이 성공적으로 완료되었습니다!", Severity.Success);
+            await LoadCountsAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"시딩 실패: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSeeding = false;
+        }
+    }
+}

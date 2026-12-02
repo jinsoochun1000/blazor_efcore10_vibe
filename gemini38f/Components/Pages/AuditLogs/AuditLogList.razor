@@ -1,0 +1,61 @@
+@page "/audit-logs"
+@rendermode InteractiveServer
+
+<PageTitle>감사 및 실행 로그 - EF Core 10 튜토리얼</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">
+            <MudIcon Icon="@Icons.Material.Filled.HistoryEdu" Class="mr-2 vertical-align-middle" Color="Color.Success" />
+            EF Core 10 작업 감사 & 실행 로그
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            ExecuteUpdate, ExecuteDelete, DatabaseSeed, 동시성 충돌 등 주요 데이터 연산의 실시간 이력 추적
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Outlined"
+               Color="Color.Default"
+               StartIcon="@Icons.Material.Filled.Refresh"
+               OnClick="@LoadLogsAsync">
+        새로고침
+    </MudButton>
+</div>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else
+{
+    <MudTable Items="_logs" Dense="true" Hover="true" Bordered="true" Striped="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>ID</MudTh>
+            <MudTh>연산 유형</MudTh>
+            <MudTh>작업 설명</MudTh>
+            <MudTh Class="text-right">영향 행 수</MudTh>
+            <MudTh Class="text-right">소요 시간</MudTh>
+            <MudTh>세부 내용 / SQL 힌트</MudTh>
+            <MudTh>실행 시각 (UTC)</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="ID">@context.Id</MudTd>
+            <MudTd DataLabel="연산 유형">
+                <MudChip T="string" Size="Size.Small" Color="@GetChipColor(context.OperationType)" Variant="Variant.Filled">
+                    @context.OperationType
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="작업 설명"><b>@context.Description</b></MudTd>
+            <MudTd DataLabel="영향 행 수" Class="text-right">@context.AffectedRows 건</MudTd>
+            <MudTd DataLabel="소요 시간" Class="text-right">@context.ElapsedMilliseconds ms</MudTd>
+            <MudTd DataLabel="세부 내용">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="white-space: pre-wrap;">
+                    @context.Details
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="실행 시각">@context.ExecutedAt.ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText Typo="Typo.body1" Class="pa-6 text-center mud-text-secondary">기록된 감사 로그가 없습니다.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}

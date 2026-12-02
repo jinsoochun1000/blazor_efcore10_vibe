@@ -1,0 +1,74 @@
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@(IsEditMode ? Icons.Material.Filled.Edit : Icons.Material.Filled.AddCircle)" Class="mr-2 vertical-align-middle" />
+            @(IsEditMode ? "카테고리 수정" : "신규 카테고리 등록")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_isValid" ValidationDelay="100">
+            <MudGrid Spacing="2">
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="Model.Code"
+                                  Label="카테고리 코드"
+                                  Required="true"
+                                  RequiredError="카테고리 코드는 필수입니다."
+                                  Disabled="IsEditMode"
+                                  HelperText="@(IsEditMode ? "코드는 수정할 수 없습니다." : "영문 대문자 코드 (예: CAT-DEV)")"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="Model.Name"
+                                  Label="카테고리명"
+                                  Required="true"
+                                  RequiredError="카테고리명은 필수입니다."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="Model.Description"
+                                  Label="설명"
+                                  Lines="2"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudNumericField @bind-Value="Model.DisplayOrder"
+                                     Label="정렬 순서"
+                                     Min="1"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+
+                <MudItem xs="12" md="6" Class="d-flex align-center">
+                    <MudSwitch @bind-Value="Model.IsActive"
+                               Label="활성화 여부"
+                               Color="Color.Primary" />
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Variant="Variant.Text" Color="Color.Default">
+            취소
+        </MudButton>
+        <MudButton OnClick="Submit" 
+                   Variant="Variant.Filled" 
+                   Color="Color.Primary" 
+                   Disabled="@_isSaving">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true" />
+                <span>저장 중...</span>
+            }
+            else
+            {
+                <span>저장</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>

@@ -1,0 +1,150 @@
+@page "/products"
+@rendermode InteractiveServer
+
+<PageTitle>상품 관리 (ServerData) - EF Core 10 튜토리얼</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">
+            <MudIcon Icon="@Icons.Material.Filled.Inventory2" Class="mr-2 vertical-align-middle" Color="Color.Primary" />
+            상품 관리 (EF Core 10 ServerData 연동)
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            MudDataGrid의 ServerData와 EF Core 10의 IQueryable 서버 사이드 페이징/정렬/필터링 연동
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               OnClick="@OpenCreateDialogAsync">
+        신규 상품 등록
+    </MudButton>
+</div>
+
+<!-- 검색 및 필터 패널 -->
+<MudPaper Elevation="1" Class="pa-4 mb-4">
+    <MudGrid Spacing="2" Class="align-center">
+        <MudItem xs="12" sm="5">
+            <MudTextField @bind-Value="_searchTerm"
+                          Placeholder="상품명, 상품 코드, 카테고리 검색..."
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="false"
+                          OnKeyUp="@OnSearchKeyUp"
+                          Clearable="true"
+                          OnClearButtonClick="@OnSearchClear"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudSelect @bind-Value="_selectedCategory"
+                       Label="카테고리 필터"
+                       Clearable="true"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                <MudSelectItem Value="@((string?)null)">전체 카테고리</MudSelectItem>
+                @foreach (var cat in _categories)
+                {
+                    <MudSelectItem Value="@cat">@cat</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudSelect @bind-Value="_selectedStatus"
+                       Label="판매 상태"
+                       Clearable="true"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                <MudSelectItem Value="@((int?)null)">전체 상태</MudSelectItem>
+                <MudSelectItem Value="@((int?)ProductStatus.Sale)">판매중</MudSelectItem>
+                <MudSelectItem Value="@((int?)ProductStatus.SoldOut)">품절</MudSelectItem>
+                <MudSelectItem Value="@((int?)ProductStatus.Suspended)">판매중지</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2" Class="d-flex justify-end">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.Search"
+                       OnClick="@ApplyFilterAsync"
+                       Class="mr-2">
+                검색
+            </MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                           Color="Color.Default"
+                           OnClick="@ResetFilterAsync"
+                           aria-label="필터 초기화" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- 서버 사이드 MudDataGrid -->
+<MudDataGrid @ref="_grid"
+             T="ProductDto"
+             ServerData="@ServerReload"
+             Dense="true"
+             Hover="true"
+             Bordered="true"
+             Striped="true"
+             Elevation="2">
+    <Columns>
+        <PropertyColumn Property="x => x.Code" Title="상품코드" Sortable="true" />
+        <PropertyColumn Property="x => x.Name" Title="상품명" Sortable="true" />
+        <PropertyColumn Property="x => x.Category" Title="카테고리" Sortable="true" />
+        <PropertyColumn Property="x => x.Price" Title="단가(원)" Sortable="true" Format="N0" />
+        <PropertyColumn Property="x => x.StockQuantity" Title="재고" Sortable="true" Format="N0" />
+
+        <TemplateColumn Title="판매상태" Sortable="false">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Item.Status)" Variant="Variant.Filled">
+                    @GetStatusText(context.Item.Status)
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+
+        <TemplateColumn Title="공급처(Complex)" Sortable="false">
+            <CellTemplate>
+                <MudTooltip Text="@($"이메일: {context.Item.SupplierEmail} / 연락처: {context.Item.SupplierPhone}")">
+                    <MudText Typo="Typo.body2">@context.Item.SupplierContactPerson</MudText>
+                </MudTooltip>
+            </CellTemplate>
+        </TemplateColumn>
+
+        <TemplateColumn Title="상세속성(JSON)" Sortable="false">
+            <CellTemplate>
+                <div class="d-flex flex-wrap gap-1">
+                    @foreach (var tag in context.Item.Tags.Take(2))
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">#@tag</MudChip>
+                    }
+                    @if (context.Item.Tags.Count > 2)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text">+@(context.Item.Tags.Count - 2)</MudChip>
+                    }
+                </div>
+            </CellTemplate>
+        </TemplateColumn>
+
+        <TemplateColumn Title="관리" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               OnClick="@(() => OpenEditDialogAsync(context.Item))"
+                               aria-label="상품 수정" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               OnClick="@(() => DeleteProductAsync(context.Item))"
+                               aria-label="상품 삭제" />
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <PagerContent>
+        <MudDataGridPager T="ProductDto" PageSizeOptions="[5, 10, 20, 50]" />
+    </PagerContent>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body1" Class="pa-6 text-center mud-text-secondary">
+            조회된 상품 데이터가 없습니다.
+        </MudText>
+    </NoRecordsContent>
+</MudDataGrid>

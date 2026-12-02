@@ -1,0 +1,241 @@
+@page "/sales/orders"
+@inject IOrderService OrderService
+@inject ICommonCodeService CodeService
+@inject ISnackbar Snackbar
+
+<PageTitle>주문 관리 (TB_ORDER) - BzEfCore Enterprise</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-2">
+    <div>
+        <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Class="mr-2" Size="Size.Medium" />
+            주문 & 출하 관리 (TB_ORDER / TB_ORDER_ITEM)
+        </MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            EF Core 10 Computed Column(Amount = Qty * UnitPrice, PERSISTED), Master-Detail 내비게이션 및 다건 상태 변경
+        </MudText>
+    </div>
+</div>
+
+<MudPaper Elevation="1" Class="pa-3 mb-3" Style="border-radius: 8px;">
+    <MudGrid Spacing="1" Class="align-center">
+        <MudItem xs="12" sm="4">
+            <MudTextField @bind-Value="_searchText" Placeholder="주문번호, 고객사명, 담당사원 검색"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Margin="Margin.Dense" OnKeyDown="OnSearchKeyDown" />
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedStatus" Label="주문상태" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 상태</MudSelectItem>
+                @foreach (var s in _statuses)
+                {
+                    <MudSelectItem T="string" Value="@s.Code">@s.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedPayMethod" Label="결제수단" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 결제수단</MudSelectItem>
+                @foreach (var p in _payMethods)
+                {
+                    <MudSelectItem T="string" Value="@p.Code">@p.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4" Class="d-flex align-center justify-end gap-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ReloadGrid">조회</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_selectedItems != null && _selectedItems.Count > 0)
+{
+    <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-3 d-flex align-center justify-space-between" Style="background: #e0f2fe; border: 1px solid #7dd3fc;">
+        <div>선택된 주문: <strong>@(_selectedItems.Count)건</strong> (ExecuteUpdateAsync 일괄 변경)</div>
+        <div class="d-flex gap-2">
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => BulkUpdateStatusAsync("CONFIRMED"))">
+                주문 확정
+            </MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" OnClick="@(() => BulkUpdateStatusAsync("SHIPPING"))">
+                배송중 전환
+            </MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => BulkUpdateStatusAsync("DELIVERED"))">
+                배송 완료
+            </MudButton>
+        </div>
+    </MudAlert>
+}
+
+<MudTable @ref="_table" ServerData="LoadServerData" MultiSelection="true" @bind-SelectedItems="_selectedItems"
+          Hover="true" Dense="true" Elevation="1" Outlined="true" Class="dense-grid">
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="OrderNo" T="Order">주문번호</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="OrderDate" T="Order">주문일시</MudTableSortLabel></MudTh>
+        <MudTh>고객사명</MudTh>
+        <MudTh>영업담당자</MudTh>
+        <MudTh Style="text-align: right;"><MudTableSortLabel SortLabel="TotalAmount" T="Order">총 결제금액</MudTableSortLabel></MudTh>
+        <MudTh Style="text-align: center;">품목수</MudTh>
+        <MudTh Style="text-align: center;">주문상태</MudTh>
+        <MudTh Style="text-align: center;">결제수단</MudTh>
+        <MudTh>배송예정/완료</MudTh>
+        <MudTh Style="text-align: center;">상세보기</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="주문번호" Class="font-weight-bold">@context.OrderNo</MudTd>
+        <MudTd DataLabel="주문일시">@context.OrderDate.ToString("yyyy-MM-dd HH:mm")</MudTd>
+        <MudTd DataLabel="고객사명">@context.Customer.CustomerName</MudTd>
+        <MudTd DataLabel="영업담당자">@context.Employee.EmpName</MudTd>
+        <MudTd DataLabel="총 결제금액" Style="text-align: right; font-weight: 600;">
+            ₩@context.TotalAmount.ToString("N0")
+        </MudTd>
+        <MudTd DataLabel="품목수" Style="text-align: center;">
+            @(@context.Items.Count)건
+        </MudTd>
+        <MudTd DataLabel="주문상태" Style="text-align: center;">
+            <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.StatusCode)" Variant="Variant.Filled">
+                @context.StatusCode
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="결제수단" Style="text-align: center;">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                @context.PayMethodCode
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="배송">
+            @(context.DeliveryDate?.ToString("yyyy-MM-dd") ?? "-")
+        </MudTd>
+        <MudTd DataLabel="상세보기" Style="text-align: center;">
+            <MudIconButton Icon="@Icons.Material.Filled.Visibility" Size="Size.Small" Color="Color.Primary"
+                           OnClick="@(() => ViewOrderDetail(context))" />
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="[10, 20, 50, 100]" RowsPerPageString="페이지당 행 수:" />
+    </PagerContent>
+</MudTable>
+
+<!-- 주문 상세 다이얼로그 (TB_ORDER_ITEM 계산 열 실증) -->
+<MudDialog @bind-Visible="_isDetailDialogOpen" Options="_detailDialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            주문 상세 내역 - @_viewingOrder?.OrderNo
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_viewingOrder != null)
+        {
+            <div class="mb-3">
+                <MudText Typo="Typo.body2">고객사: <strong>@_viewingOrder.Customer.CustomerName</strong> | 담당: @_viewingOrder.Employee.EmpName | 일시: @_viewingOrder.OrderDate.ToString("yyyy-MM-dd HH:mm")</MudText>
+                <MudText Typo="Typo.body2">배송지: (@_viewingOrder.ShipAddress.ZipCode) @_viewingOrder.ShipAddress.Address1 @_viewingOrder.ShipAddress.Address2</MudText>
+            </div>
+
+            <div class="tutorial-box mb-2">
+                <MudText Typo="Typo.caption">
+                    ⚡ <strong>DB Computed Column 실증:</strong> 아래 [공급가액(Amount)] 컬럼은 애플리케이션 코드가 아닌,
+                    SQL Server 내부에서 <c>[Qty] * [UnitPrice]</c>로 PERSISTED 계산되어 인덱싱 및 집계에 직접 활용됩니다.
+                </MudText>
+            </div>
+
+            <MudTable Items="_viewingOrder.Items" Dense="true" Elevation="0" Outlined="true">
+                <HeaderContent>
+                    <MudTh>행</MudTh>
+                    <MudTh>상품명</MudTh>
+                    <MudTh Style="text-align: right;">단가</MudTh>
+                    <MudTh Style="text-align: right;">수량</MudTh>
+                    <MudTh Style="text-align: right;">공급가액 (Amount 계산열)</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="행">@context.LineNo</MudTd>
+                    <MudTd DataLabel="상품명">@context.Product.ProductName</MudTd>
+                    <MudTd DataLabel="단가" Style="text-align: right;">₩@context.UnitPrice.ToString("N0")</MudTd>
+                    <MudTd DataLabel="수량" Style="text-align: right;">@context.Qty.ToString("N0")</MudTd>
+                    <MudTd DataLabel="공급가액" Style="text-align: right; font-weight: 600;">
+                        ₩@context.Amount.ToString("N0")
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+            <div class="d-flex justify-end mt-3">
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                    합계 결제금액: <span style="color: #2563eb;">₩@_viewingOrder.TotalAmount.ToString("N0")</span>
+                </MudText>
+            </div>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isDetailDialogOpen = false)">닫기</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudTable<Order> _table = null!;
+    private HashSet<Order> _selectedItems = [];
+
+    private string? _searchText;
+    private string? _selectedStatus;
+    private string? _selectedPayMethod;
+
+    private List<CommCode> _statuses = [];
+    private List<CommCode> _payMethods = [];
+
+    private bool _isDetailDialogOpen;
+    private Order? _viewingOrder;
+    private readonly DialogOptions _detailDialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _statuses = await CodeService.GetCodesByGroupAsync(CodeGroups.OrderStatus);
+        _payMethods = await CodeService.GetCodesByGroupAsync(CodeGroups.PayMethod);
+    }
+
+    private async Task<TableData<Order>> LoadServerData(TableState state, CancellationToken token)
+    {
+        var filter = new OrderFilterDto
+        {
+            Page = state.Page,
+            PageSize = state.PageSize,
+            SortBy = state.SortLabel,
+            SortDescending = state.SortDirection == SortDirection.Descending,
+            SearchText = _searchText,
+            StatusCode = _selectedStatus,
+            PayMethodCode = _selectedPayMethod
+        };
+
+        var result = await OrderService.GetOrdersAsync(filter);
+        return new TableData<Order> { Items = result.Items, TotalItems = result.TotalCount };
+    }
+
+    private void ReloadGrid() => _table.ReloadServerData();
+    private void OnSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") ReloadGrid(); }
+
+    private void ViewOrderDetail(Order o)
+    {
+        _viewingOrder = o;
+        _isDetailDialogOpen = true;
+    }
+
+    private async Task BulkUpdateStatusAsync(string newStatus)
+    {
+        try
+        {
+            var ids = _selectedItems.Select(o => o.Id);
+            int count = await OrderService.BulkUpdateOrderStatusAsync(ids, newStatus);
+            Snackbar.Add($"{count}건의 주문 상태가 [{newStatus}]로 일괄 변경되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _selectedItems.Clear();
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"일괄 변경 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private Color GetStatusColor(string status) => status switch
+    {
+        OrderStatuses.Received => Color.Info,
+        OrderStatuses.Confirmed => Color.Primary,
+        OrderStatuses.Shipping => Color.Warning,
+        OrderStatuses.Delivered => Color.Success,
+        OrderStatuses.Canceled => Color.Error,
+        _ => Color.Default
+    };
+}

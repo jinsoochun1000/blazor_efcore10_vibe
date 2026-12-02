@@ -1,0 +1,83 @@
+@page "/categories"
+
+
+<PageTitle>카테고리 관리 - EF Core 10</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <div>
+        <MudText Typo="Typo.h5" Class="font-weight-bold">
+            카테고리 관리
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            외래키 참조 관계 및 EF Core 10 제약조건(Restrict Delete) 검증
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" 
+               Color="Color.Primary" 
+               StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OpenCreateDialog">
+        신규 카테고리 등록
+    </MudButton>
+</MudStack>
+
+<MudPaper Elevation="1">
+    <MudTable Items="_categories" 
+              Loading="_loading" 
+              Hover="true" 
+              Dense="true" 
+              Bordered="true" 
+              Striped="true"
+              Elevation="0">
+        <HeaderContent>
+            <MudTh>코드</MudTh>
+            <MudTh>카테고리명</MudTh>
+            <MudTh>설명</MudTh>
+            <MudTh>정렬순서</MudTh>
+            <MudTh>소속 상품수</MudTh>
+            <MudTh>활성 상태</MudTh>
+            <MudTh Style="text-align: right;">관리</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="코드">
+                <MudText Typo="Typo.body2" Class="font-weight-bold">
+                    @context.Code
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="카테고리명">@context.Name</MudTd>
+            <MudTd DataLabel="설명">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    @(string.IsNullOrWhiteSpace(context.Description) ? "-" : context.Description)
+                </MudText>
+            </MudTd>
+            <MudTd DataLabel="정렬순서">@context.DisplayOrder</MudTd>
+            <MudTd DataLabel="소속 상품수">
+                <MudChip T="string" Color="@(context.ProductCount > 0 ? Color.Info : Color.Default)" Size="Size.Small">
+                    @context.ProductCount 개
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="활성 상태">
+                <MudChip T="string" Color="@(context.IsActive ? Color.Success : Color.Dark)" Size="Size.Small">
+                    @(context.IsActive ? "활성" : "비활성")
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="관리" Style="text-align: right;">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" 
+                               Size="Size.Small" 
+                               Color="Color.Primary" 
+                               OnClick="@(() => OpenEditDialog(context))"
+                               title="수정" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                               Size="Size.Small" 
+                               Color="Color.Error" 
+                               OnClick="@(() => DeleteCategory(context))"
+                               title="삭제" />
+            </MudTd>
+        </RowTemplate>
+        <LoadingContent>
+            <MudText Typo="Typo.body2" Class="pa-4">데이터를 불러오는 중입니다...</MudText>
+        </LoadingContent>
+        <NoRecordsContent>
+            <MudText Typo="Typo.body2" Class="pa-4">등록된 카테고리가 없습니다.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+</MudPaper>

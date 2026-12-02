@@ -1,0 +1,148 @@
+@page "/orders"
+@rendermode InteractiveServer
+
+<PageTitle>주문 관리 (연관관계 & Value Object) - EF Core 10 튜토리얼</PageTitle>
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <div>
+        <MudText Typo="Typo.h5" Class="fw-bold">
+            <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Class="mr-2 vertical-align-middle" Color="Color.Primary" />
+            주문 관리 (EF Core 10 1:N 연관관계 & ComplexProperty)
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            ShippingAddress 값 객체 매핑, 트랜잭션 기반 주문/재고 처리 및 Include Eager Loading 검증
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.AddShoppingCart"
+               OnClick="@OpenCreateDialogAsync">
+        신규 주문 생성
+    </MudButton>
+</div>
+
+<!-- 검색 필터 -->
+<MudPaper Elevation="1" Class="pa-4 mb-4">
+    <MudGrid Spacing="2" Class="align-center">
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_searchTerm"
+                          Placeholder="주문번호, 주문자명, 연락처, 배송지 주소 검색..."
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Immediate="false"
+                          OnKeyUp="@OnSearchKeyUp"
+                          Clearable="true"
+                          OnClearButtonClick="@OnSearchClear"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudSelect @bind-Value="_selectedStatus"
+                       Label="주문 상태 필터"
+                       Clearable="true"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense">
+                <MudSelectItem Value="@((int?)null)">전체 상태</MudSelectItem>
+                <MudSelectItem Value="@((int?)OrderStatus.Pending)">주문접수</MudSelectItem>
+                <MudSelectItem Value="@((int?)OrderStatus.Paid)">결제완료</MudSelectItem>
+                <MudSelectItem Value="@((int?)OrderStatus.Shipped)">배송중</MudSelectItem>
+                <MudSelectItem Value="@((int?)OrderStatus.Delivered)">배송완료</MudSelectItem>
+                <MudSelectItem Value="@((int?)OrderStatus.Cancelled)">주문취소</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="3" Class="d-flex justify-end">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       StartIcon="@Icons.Material.Filled.Search"
+                       OnClick="@ApplyFilterAsync"
+                       Class="mr-2">
+                검색
+            </MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                           Color="Color.Default"
+                           OnClick="@ResetFilterAsync"
+                           aria-label="필터 초기화" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<!-- 서버 사이드 MudDataGrid -->
+<MudDataGrid @ref="_grid"
+             T="OrderDto"
+             ServerData="@ServerReload"
+             Dense="true"
+             Hover="true"
+             Bordered="true"
+             Striped="true"
+             Elevation="2">
+    <Columns>
+        <PropertyColumn Property="x => x.OrderNumber" Title="주문번호" Sortable="true" />
+        <PropertyColumn Property="x => x.CustomerName" Title="주문자" Sortable="true" />
+        <PropertyColumn Property="x => x.CustomerPhone" Title="연락처" Sortable="false" />
+        <PropertyColumn Property="x => x.TotalAmount" Title="총 주문금액" Sortable="true" Format="N0" />
+
+        <TemplateColumn Title="배송지(Complex)" Sortable="false">
+            <CellTemplate>
+                <MudTooltip Text="@($"[{context.Item.PostalCode}] {context.Item.Street} {context.Item.DetailAddress}")">
+                    <MudText Typo="Typo.body2">
+                        @context.Item.Street
+                    </MudText>
+                </MudTooltip>
+            </CellTemplate>
+        </TemplateColumn>
+
+        <TemplateColumn Title="주문상태" Sortable="false">
+            <CellTemplate>
+                <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Item.Status)" Variant="Variant.Filled">
+                    @GetStatusText(context.Item.Status)
+                </MudChip>
+            </CellTemplate>
+        </TemplateColumn>
+
+        <PropertyColumn Property="x => x.OrderDate" Title="주문일시(UTC)" Sortable="true" Format="yyyy-MM-dd HH:mm" />
+
+        <TemplateColumn Title="관리" Sortable="false">
+            <CellTemplate>
+                <MudIconButton Icon="@Icons.Material.Filled.Visibility"
+                               Size="Size.Small"
+                               Color="Color.Info"
+                               OnClick="@(() => ViewOrderDetailAsync(context.Item))"
+                               aria-label="주문 상세 보기" />
+
+                @if (context.Item.Status == OrderStatus.Paid)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.LocalShipping"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   OnClick="@(() => ChangeStatusAsync(context.Item.Id, OrderStatus.Shipped))"
+                                   aria-label="배송 출발" />
+                }
+                else if (context.Item.Status == OrderStatus.Shipped)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.DoneAll"
+                                   Size="Size.Small"
+                                   Color="Color.Success"
+                                   OnClick="@(() => ChangeStatusAsync(context.Item.Id, OrderStatus.Delivered))"
+                                   aria-label="배송 완료" />
+                }
+
+                @if (context.Item.Status != OrderStatus.Cancelled && context.Item.Status != OrderStatus.Delivered)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Cancel"
+                                   Size="Size.Small"
+                                   Color="Color.Error"
+                                   OnClick="@(() => CancelOrderAsync(context.Item))"
+                                   aria-label="주문 취소" />
+                }
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+    <PagerContent>
+        <MudDataGridPager T="OrderDto" PageSizeOptions="[5, 10, 20]" />
+    </PagerContent>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body1" Class="pa-6 text-center mud-text-secondary">
+            조회된 주문 내역이 없습니다.
+        </MudText>
+    </NoRecordsContent>
+</MudDataGrid>

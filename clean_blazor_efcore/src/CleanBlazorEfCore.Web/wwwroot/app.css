@@ -1,0 +1,23 @@
+html, body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-family: 'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+}
+
+.article-body {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+    color: #1A1A1A;
+}
+
+.blazor-error-boundary {
+    background: #b32121;
+    padding: 1rem 1rem 1rem 2rem;
+    color: white;
+    border-radius: 4px;
+}
+
+.blazor-error-boundary::after {
+    content: "오류가 발생했습니다. 잠시 후 다시 시도해 주십시오.";
+}

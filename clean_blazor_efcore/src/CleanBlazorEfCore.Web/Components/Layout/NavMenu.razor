@@ -1,0 +1,31 @@
+<MudNavMenu Class="pa-2">
+    <MudText Typo="Typo.subtitle2" Color="Color.Primary" Class="px-4 py-2 font-weight-bold">
+        시스템 메뉴
+    </MudText>
+    
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">
+        대시보드
+    </MudNavLink>
+    
+    <MudNavLink Href="products" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Inventory2">
+        상품 관리 (CRUD)
+    </MudNavLink>
+    
+    <MudNavLink Href="categories" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Category">
+        카테고리 관리
+    </MudNavLink>
+
+    <MudNavLink Href="customers" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.People">
+        고객 관리 (TB_CUST)
+    </MudNavLink>
+
+    <MudDivider Class="my-3" />
+
+    <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="px-4 py-2 font-weight-bold">
+        EF Core 10 기능
+    </MudText>
+    
+    <MudNavLink Href="about-efcore" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Storage">
+        EF Core 10 사양 안내
+    </MudNavLink>
+</MudNavMenu>

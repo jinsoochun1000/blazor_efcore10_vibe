@@ -1,0 +1,42 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="AppTheme.CustomTheme" @bind-IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="2" Dense="false">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer" aria-label="메뉴 토글" />
+        <MudIcon Icon="@Icons.Material.Filled.Layers" Class="mr-2 ml-2" />
+        <MudText Typo="Typo.h6" Class="fw-bold">EF Core 10 & MS-SQL 2025 엔터프라이즈 튜토리얼</MudText>
+        <MudSpacer />
+        <MudChip T="string" Color="Color.Success" Size="Size.Small" Variant="Variant.Filled" Class="mr-3">
+            .NET 10 / EF Core 10
+        </MudChip>
+        <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                       Color="Color.Inherit"
+                       OnClick="@ToggleDarkMode"
+                       aria-label="@(_isDarkMode ? "라이트 모드로 전환" : "다크 모드로 전환")" />
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="2">
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent Class="pb-16">
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="my-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+
+    <MudAppBar Bottom="true" Fixed="true" Elevation="1" Dense="true" Color="Color.Surface">
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            MS-SQL Server 2025 (Host: 192.168.45.2 / DB: BZEFCORE2) | Entity Framework Core 10 전용 아키텍처
+        </MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            © 2026 EF Core 10 Tutorial App
+        </MudText>
+    </MudAppBar>
+</MudLayout>

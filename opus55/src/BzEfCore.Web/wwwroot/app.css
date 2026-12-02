@@ -1,0 +1,240 @@
+/* ==========================================================================
+   BzEfCore - Enterprise Platform Global Styles
+   Font: Pretendard Variable & High-Density UI Styling
+   ========================================================================== */
+
+:root {
+    --app-font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Segoe UI", sans-serif;
+}
+
+/* 1. 폰트 스무딩 및 고품질 한글 렌더링 최적화 */
+html, body {
+    font-family: var(--app-font-family);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv05", "cv08", "cv09", "cv10", "liga" 1, "calt" 1;
+    font-synthesis: none;
+    -webkit-text-size-adjust: 100%;
+    color: #1e293b;
+    background-color: #f8fafc;
+    letter-spacing: -0.015em;
+    margin: 0;
+    padding: 0;
+}
+
+/* 모든 UI 요소에 안티앨리어싱 및 서브픽셀 렌더링 강제 */
+*, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+/* MudBlazor 전역 폰트 오버라이드 */
+.mud-typography, 
+.mud-typography-default,
+.mud-input-root,
+.mud-table-root,
+.mud-button-root,
+.mud-menu,
+.mud-list-item-text {
+    font-family: var(--app-font-family) !important;
+}
+
+/* ==========================================================================
+   상단 네비게이션 바 (Top Navigation Bar) & 드롭다운 스타일
+   ========================================================================== */
+.top-nav-appbar {
+    background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+    min-height: 48px !important;
+    height: 48px !important;
+}
+
+/* 1단계 상단 메뉴 버튼 */
+.top-nav-btn {
+    font-size: 0.8125rem !important;
+    font-weight: 500 !important;
+    color: rgba(255, 255, 255, 0.9) !important;
+    border-radius: 6px !important;
+    padding: 4px 10px !important;
+    height: 32px !important;
+    text-transform: none !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    letter-spacing: -0.01em;
+}
+
+.top-nav-btn:hover {
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+}
+
+/* 상단 드롭다운 팝오버 메뉴 */
+.top-nav-dropdown-popover {
+    border-radius: 8px !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
+    border: 1px solid #e2e8f0;
+    min-width: 220px;
+    padding: 4px 0 !important;
+    backdrop-filter: blur(8px);
+}
+
+.mud-elevation-8.mud-popover {
+    border-radius: 8px !important;
+}
+
+.nav-dropdown-section-title {
+    font-size: 0.7rem !important;
+    font-weight: 700 !important;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: flex;
+    align-items: center;
+}
+
+.mud-menu-item {
+    font-size: 0.8125rem !important;
+    padding: 6px 14px !important;
+    min-height: 32px !important;
+    border-radius: 4px;
+    margin: 2px 4px;
+    transition: background-color 0.15s ease;
+}
+
+.mud-menu-item:hover {
+    background-color: #f1f5f9 !important;
+}
+
+/* ==========================================================================
+   엔터프라이즈 데이터 그리드 (MudDataGrid / MudTable) 고밀도 컴팩트 스타일
+   ========================================================================== */
+
+/* 1. 상단 툴바 및 라벨 컴팩트화 */
+.mud-toolbar {
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 10px !important;
+}
+
+.mud-toolbar .mud-typography-h6 {
+    font-size: 0.875rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+}
+
+/* 2. 폼 라벨 및 입력 요소 사이즈 축소 (그리드 상단 검색/필터 영역) */
+.mud-input-label {
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    transform: translate(0, 1.25rem) scale(0.85) !important;
+}
+
+.mud-input-label-input-control {
+    font-size: 0.75rem !important;
+}
+
+.mud-input-slot {
+    font-size: 0.785rem !important;
+    padding: 2px 0 !important;
+}
+
+.mud-input-control {
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+}
+
+.mud-input-control > .mud-input-control-input-container {
+    margin-top: 0 !important;
+}
+
+/* 3. 데이터 그리드 헤더 셀: 작은 글자 크기, 진한 글꼴, 촘촘한 여백 */
+.mud-table-root .mud-table-head .mud-table-cell {
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    padding: 4px 6px !important;
+    color: #334155 !important;
+    background-color: #f1f5f9 !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.015em;
+    line-height: 1.25 !important;
+}
+
+/* 4. 데이터 그리드 바디 셀: 촘촘한 패딩과 일정한 높이로 많은 데이터 표시 */
+.mud-table-root .mud-table-body .mud-table-cell {
+    font-size: 0.785rem !important;
+    padding: 3px 6px !important;
+    line-height: 1.3 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    white-space: nowrap;
+}
+
+/* 마우스 호버 효과 */
+.mud-table-root .mud-table-body .mud-table-row:hover {
+    background-color: #f0f7ff !important;
+}
+
+/* 5. 페이징 툴바 컴팩트화 */
+.mud-table-pagination-toolbar {
+    min-height: 36px !important;
+    height: 36px !important;
+    font-size: 0.75rem !important;
+    padding: 0 8px !important;
+}
+
+.mud-table-pagination-caption {
+    font-size: 0.75rem !important;
+}
+
+/* 6. 태그 칩(Chip) 및 배지(Badge) 컴팩트 스타일 */
+.mud-chip.mud-chip-size-small {
+    height: 18px !important;
+    font-size: 0.7rem !important;
+    padding: 0 5px !important;
+    font-weight: 600;
+}
+
+/* 7. 대시보드 KPI 카드 스타일 */
+.kpi-card {
+    border-radius: 8px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    border: 1px solid #e2e8f0;
+}
+
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025);
+}
+
+/* 8. 코드 블록 및 튜토리얼 팁 카드 */
+.tutorial-box {
+    background: #f8fafc;
+    border-left: 4px solid #3b82f6;
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: 10px;
+    font-size: 0.785rem;
+}
+
+/* 9. 스크롤바 세련된 스타일링 */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}

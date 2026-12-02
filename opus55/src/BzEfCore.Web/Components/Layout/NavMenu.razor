@@ -1,0 +1,44 @@
+<MudNavMenu Bordered="true" Color="Color.Primary" Margin="Margin.Dense">
+    <div class="pa-3">
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Style="font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;">
+            Enterprise Navigation
+        </MudText>
+    </div>
+
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">
+        종합 대시보드
+    </MudNavLink>
+
+    <MudNavGroup Title="기준정보 (Master Data)" Icon="@Icons.Material.Filled.FolderShared" Expanded="true">
+        <MudNavLink Href="/master/codes" Icon="@Icons.Material.Filled.Pin">
+            공통코드 관리 (TB_COMM_)
+        </MudNavLink>
+        <MudNavLink Href="/master/departments" Icon="@Icons.Material.Filled.AccountTree">
+            부서 조직도 (TB_DEPT)
+        </MudNavLink>
+        <MudNavLink Href="/master/employees" Icon="@Icons.Material.Filled.Badge">
+            사원 관리 (TB_EMP)
+        </MudNavLink>
+        <MudNavLink Href="/sales/customers" Icon="@Icons.Material.Filled.Business">
+            고객사 관리 (TB_CUSTOMER)
+        </MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Title="영업/물류 (Sales & SCM)" Icon="@Icons.Material.Filled.ShoppingCart" Expanded="true">
+        <MudNavLink Href="/sales/products" Icon="@Icons.Material.Filled.Inventory2">
+            상품 카탈로그 (TB_PRODUCT)
+        </MudNavLink>
+        <MudNavLink Href="/sales/orders" Icon="@Icons.Material.Filled.ReceiptLong">
+            주문 관리 (TB_ORDER)
+        </MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Title="EF Core 10 튜토리얼 (Lab)" Icon="@Icons.Material.Filled.School" Expanded="true">
+        <MudNavLink Href="/tutorial/efcore10" Icon="@Icons.Material.Filled.Science">
+            EF Core 10 기능 검증소
+        </MudNavLink>
+        <MudNavLink Href="/admin/seed" Icon="@Icons.Material.Filled.CloudSync">
+            대량 기초 데이터 시딩기
+        </MudNavLink>
+    </MudNavGroup>
+</MudNavMenu>

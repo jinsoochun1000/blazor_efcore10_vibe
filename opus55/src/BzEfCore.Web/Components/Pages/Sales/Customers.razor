@@ -1,0 +1,365 @@
+@page "/sales/customers"
+@inject ICustomerService CustomerService
+@inject ICommonCodeService CodeService
+@inject ISnackbar Snackbar
+
+<PageTitle>고객사 관리 (TB_CUSTOMER) - BzEfCore Enterprise</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-2">
+    <div>
+        <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+            <MudIcon Icon="@Icons.Material.Filled.Business" Class="mr-2" Size="Size.Medium" />
+            고객사 통합 관리 (TB_CUSTOMER)
+        </MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            EF Core 10 JSON 컬렉션 매핑 (ContactsJson) & ComplexProperty(주소), 여신한도 관리
+        </MudText>
+    </div>
+    <div class="d-flex gap-2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.AddBusiness" OnClick="OpenCreateDialog">
+            신규 고객사 등록
+        </MudButton>
+    </div>
+</div>
+
+<MudPaper Elevation="1" Class="pa-3 mb-3" Style="border-radius: 8px;">
+    <MudGrid Spacing="1" Class="align-center">
+        <MudItem xs="12" sm="4">
+            <MudTextField @bind-Value="_searchText" Placeholder="고객사명, 코드, 사업자번호, 대표자, 또는 담당자 검색"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Margin="Margin.Dense" OnKeyDown="OnSearchKeyDown" />
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedType" Label="고객유형" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 유형</MudSelectItem>
+                @foreach (var t in _types)
+                {
+                    <MudSelectItem T="string" Value="@t.Code">@t.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedGrade" Label="고객등급" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 등급</MudSelectItem>
+                @foreach (var g in _grades)
+                {
+                    <MudSelectItem T="string" Value="@g.Code">@g.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedRegion" Label="지역" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 지역</MudSelectItem>
+                @foreach (var r in _regions)
+                {
+                    <MudSelectItem T="string" Value="@r.Code">@r.CodeName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2" Class="d-flex align-center justify-end gap-2">
+            <MudCheckBox @bind-Value="_includeDeleted" Label="삭제 포함" Size="Size.Small" Color="Color.Secondary" Dense="true" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ReloadGrid">조회</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_selectedItems != null && _selectedItems.Count > 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3 d-flex align-center justify-space-between">
+        <div>선택된 고객사: <strong>@(_selectedItems.Count)개사</strong></div>
+        <div class="d-flex gap-2">
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary" OnClick="@(() => BulkUpdateGradeAsync("VIP"))">
+                VIP 등급 상향
+            </MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => BulkUpdateGradeAsync("GOLD"))">
+                GOLD 등급 지정
+            </MudButton>
+        </div>
+    </MudAlert>
+}
+
+<MudTable @ref="_table" ServerData="LoadServerData" MultiSelection="true" @bind-SelectedItems="_selectedItems"
+          Hover="true" Dense="true" Elevation="1" Outlined="true" Class="dense-grid">
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="CustomerCode" T="Customer">고객코드</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="CustomerName" T="Customer">고객사명</MudTableSortLabel></MudTh>
+        <MudTh>사업자번호</MudTh>
+        <MudTh>대표자</MudTh>
+        <MudTh>유형</MudTh>
+        <MudTh><MudTableSortLabel SortLabel="GradeCode" T="Customer">등급</MudTableSortLabel></MudTh>
+        <MudTh>지역</MudTh>
+        <MudTh Style="text-align: right;"><MudTableSortLabel SortLabel="CreditLimit" T="Customer">여신한도</MudTableSortLabel></MudTh>
+        <MudTh>담당자 목록 (JSON 배열)</MudTh>
+        <MudTh>주소</MudTh>
+        <MudTh Style="text-align: center;">관리</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="고객코드" Class="font-weight-bold">@context.CustomerCode</MudTd>
+        <MudTd DataLabel="고객사명">
+            @context.CustomerName
+            @if (context.IsDeleted)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Class="ml-1">삭제됨</MudChip>
+            }
+        </MudTd>
+        <MudTd DataLabel="사업자번호">@(context.BizRegNo ?? "-")</MudTd>
+        <MudTd DataLabel="대표자">@context.CeoName</MudTd>
+        <MudTd DataLabel="유형">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@GetTypeName(context.TypeCode)</MudChip>
+        </MudTd>
+        <MudTd DataLabel="등급">
+            <MudChip T="string" Size="Size.Small" Color="@GetGradeColor(context.GradeCode)" Variant="Variant.Filled">
+                @context.GradeCode
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="지역">@GetRegionName(context.RegionCode)</MudTd>
+        <MudTd DataLabel="여신한도" Style="text-align: right; font-weight: 600;">
+            ₩@context.CreditLimit.ToString("N0")
+        </MudTd>
+        <MudTd DataLabel="담당자 목록">
+            @if (context.Contacts != null && context.Contacts.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-1">
+                    @foreach (var c in context.Contacts)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Surface" Style="color: #334155; font-size: 0.75rem;">
+                            @c.Name (@c.Position) @c.Phone
+                        </MudChip>
+                    }
+                </div>
+            }
+            else
+            {
+                <span style="color: #94a3b8; font-size: 0.75rem;">담당자 없음</span>
+            }
+        </MudTd>
+        <MudTd DataLabel="주소" Style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            @context.Address.Address1
+        </MudTd>
+        <MudTd DataLabel="관리" Style="text-align: center;">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary"
+                           OnClick="@(() => OpenEditDialog(context))" />
+            @if (!context.IsDeleted)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => SoftDeleteAsync(context))" />
+            }
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="[10, 20, 50, 100]" RowsPerPageString="페이지당 행 수:" />
+    </PagerContent>
+</MudTable>
+
+<!-- 고객사 등록/수정 다이얼로그 -->
+<MudDialog @bind-Visible="_isDialogOpen" Options="_dialogOptions">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_editingCustomer.Id == 0 ? "신규 고객사 등록" : $"고객사 정보 수정 - {_editingCustomer.CustomerName}")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="1">
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingCustomer.CustomerCode" Label="고객 코드" Required="true" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingCustomer.CustomerName" Label="고객사명" Required="true" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingCustomer.BizRegNo" Label="사업자등록번호" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingCustomer.CeoName" Label="대표자명" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="4">
+                <MudSelect T="string" @bind-Value="_editingCustomer.TypeCode" Label="고객유형" Required="true" Margin="Margin.Dense">
+                    @foreach (var t in _types)
+                    {
+                        <MudSelectItem T="string" Value="@t.Code">@t.CodeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="4">
+                <MudSelect T="string" @bind-Value="_editingCustomer.GradeCode" Label="고객등급" Required="true" Margin="Margin.Dense">
+                    @foreach (var g in _grades)
+                    {
+                        <MudSelectItem T="string" Value="@g.Code">@g.CodeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="4">
+                <MudSelect T="string" @bind-Value="_editingCustomer.RegionCode" Label="지역" Required="true" Margin="Margin.Dense">
+                    @foreach (var r in _regions)
+                    {
+                        <MudSelectItem T="string" Value="@r.Code">@r.CodeName</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_editingCustomer.CreditLimit" Label="여신한도(원)" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_editingCustomer.Phone" Label="대표 전화번호" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_editingCustomer.Address.Address1" Label="주소" Margin="Margin.Dense" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isDialogOpen = false)">취소</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveCustomerAsync">저장</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudTable<Customer> _table = null!;
+    private HashSet<Customer> _selectedItems = [];
+
+    private string? _searchText;
+    private string? _selectedType;
+    private string? _selectedGrade;
+    private string? _selectedRegion;
+    private bool _includeDeleted;
+
+    private List<CommCode> _types = [];
+    private List<CommCode> _grades = [];
+    private List<CommCode> _regions = [];
+
+    private bool _isDialogOpen;
+    private Customer _editingCustomer = new();
+    private readonly DialogOptions _dialogOptions = new() { MaxWidth = MaxWidth.Medium, FullWidth = true };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _types = await CodeService.GetCodesByGroupAsync(CodeGroups.CustType);
+        _grades = await CodeService.GetCodesByGroupAsync(CodeGroups.CustGrade);
+        _regions = await CodeService.GetCodesByGroupAsync(CodeGroups.Region);
+    }
+
+    private async Task<TableData<Customer>> LoadServerData(TableState state, CancellationToken token)
+    {
+        var filter = new CustomerFilterDto
+        {
+            Page = state.Page,
+            PageSize = state.PageSize,
+            SortBy = state.SortLabel,
+            SortDescending = state.SortDirection == SortDirection.Descending,
+            SearchText = _searchText,
+            TypeCode = _selectedType,
+            GradeCode = _selectedGrade,
+            RegionCode = _selectedRegion,
+            IncludeDeleted = _includeDeleted
+        };
+
+        var result = await CustomerService.GetCustomersAsync(filter);
+        return new TableData<Customer> { Items = result.Items, TotalItems = result.TotalCount };
+    }
+
+    private void ReloadGrid() => _table.ReloadServerData();
+    private void OnSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") ReloadGrid(); }
+
+    private void OpenCreateDialog()
+    {
+        _editingCustomer = new Customer
+        {
+            CustomerCode = $"CUST-{DateTime.Now:yyyyMMddHHmm}",
+            TypeCode = "CORP",
+            GradeCode = "NORMAL",
+            RegionCode = "SEOUL",
+            CreditLimit = 20_000_000m,
+            Address = new()
+        };
+        _isDialogOpen = true;
+    }
+
+    private void OpenEditDialog(Customer c)
+    {
+        _editingCustomer = new Customer
+        {
+            Id = c.Id,
+            CustomerCode = c.CustomerCode,
+            CustomerName = c.CustomerName,
+            BizRegNo = c.BizRegNo,
+            CeoName = c.CeoName,
+            TypeCode = c.TypeCode,
+            GradeCode = c.GradeCode,
+            RegionCode = c.RegionCode,
+            Phone = c.Phone,
+            Email = c.Email,
+            CreditLimit = c.CreditLimit,
+            Memo = c.Memo,
+            RowVersion = c.RowVersion,
+            Address = new()
+            {
+                ZipCode = c.Address.ZipCode,
+                Address1 = c.Address.Address1,
+                Address2 = c.Address.Address2
+            },
+            Contacts = c.Contacts.ToList()
+        };
+        _isDialogOpen = true;
+    }
+
+    private async Task SaveCustomerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_editingCustomer.CustomerName) || string.IsNullOrWhiteSpace(_editingCustomer.CustomerCode))
+        {
+            Snackbar.Add("고객코드와 고객사명을 입력하세요.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            await CustomerService.SaveCustomerAsync(_editingCustomer);
+            Snackbar.Add("고객사 정보가 성공적으로 저장되었습니다.", Severity.Success);
+            _isDialogOpen = false;
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private async Task SoftDeleteAsync(Customer c)
+    {
+        try
+        {
+            await CustomerService.SoftDeleteCustomerAsync(c.Id);
+            Snackbar.Add($"고객사 [{c.CustomerName}] 논리삭제 완료 (ExecuteUpdateAsync)", Severity.Info);
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"삭제 오류: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task BulkUpdateGradeAsync(string newGrade)
+    {
+        try
+        {
+            var ids = _selectedItems.Select(c => c.Id);
+            int count = await CustomerService.BulkUpdateGradeAsync(ids, newGrade);
+            Snackbar.Add($"{count}개 고객사의 등급이 [{newGrade}]로 일괄 변경되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _selectedItems.Clear();
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"일괄 변경 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private string GetTypeName(string code) => _types.FirstOrDefault(t => t.Code == code)?.CodeName ?? code;
+    private string GetRegionName(string code) => _regions.FirstOrDefault(r => r.Code == code)?.CodeName ?? code;
+    private Color GetGradeColor(string code) => code switch
+    {
+        "VIP" => Color.Tertiary,
+        "GOLD" => Color.Warning,
+        "SILVER" => Color.Info,
+        "BRONZE" => Color.Secondary,
+        _ => Color.Default
+    };
+}

@@ -1,0 +1,272 @@
+@page "/sales/products"
+@inject IProductService ProductService
+@inject ISnackbar Snackbar
+
+<PageTitle>상품 카탈로그 (TB_PRODUCT) - BzEfCore Enterprise</PageTitle>
+
+<div class="d-flex justify-space-between align-center mb-2">
+    <div>
+        <MudText Typo="Typo.h5" Class="font-weight-bold" Color="Color.Primary">
+            <MudIcon Icon="@Icons.Material.Filled.Inventory2" Class="mr-2" Size="Size.Medium" />
+            상품 카탈로그 & 재고 관리 (TB_PRODUCT)
+        </MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            EF Core 10 JSON 복합 속성 매핑 (SpecJson) & Primitive Collection(Tags) 태그 쿼리 실증
+        </MudText>
+    </div>
+    <div class="d-flex gap-2">
+        <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.PriceChange" OnClick="OpenPriceAdjustDialog">
+            단가 일괄 조정
+        </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Info" Size="Size.Small"
+                   StartIcon="@Icons.Material.Filled.ProductionQuantityLimits" OnClick="OpenStockAdjustDialog">
+            재고 일괄 보충
+        </MudButton>
+    </div>
+</div>
+
+<MudPaper Elevation="1" Class="pa-3 mb-3" Style="border-radius: 8px;">
+    <MudGrid Spacing="1" Class="align-center">
+        <MudItem xs="12" sm="3">
+            <MudTextField @bind-Value="_searchText" Placeholder="상품명, 코드, 모델명 검색"
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Margin="Margin.Dense" OnKeyDown="OnSearchKeyDown" />
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="int?" @bind-Value="_selectedCatId" Label="카테고리" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="int?" Value="@((int?)null)">전체 분류</MudSelectItem>
+                @foreach (var c in _categories)
+                {
+                    <MudSelectItem T="int?" Value="@((int?)c.Id)">@c.CategoryName</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedMaker" Label="제조사 (JSON 속성)" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 제조사</MudSelectItem>
+                @foreach (var m in _manufacturers)
+                {
+                    <MudSelectItem T="string" Value="@m">@m</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudSelect T="string" @bind-Value="_selectedTag" Label="태그 (PrimitiveCollection)" Margin="Margin.Dense" Clearable="true">
+                <MudSelectItem T="string" Value="@((string?)null)">전체 태그</MudSelectItem>
+                @foreach (var t in _tags)
+                {
+                    <MudSelectItem T="string" Value="@t">@t</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="6" sm="3" Class="d-flex align-center justify-end gap-2">
+            <MudCheckBox @bind-Value="_lowStockOnly" Label="안전재고 부족만" Size="Size.Small" Color="Color.Error" Dense="true" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="ReloadGrid">조회</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudTable @ref="_table" ServerData="LoadServerData" Hover="true" Dense="true" Elevation="1" Outlined="true" Class="dense-grid">
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="ProductCode" T="Product">상품코드</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortLabel="ProductName" T="Product">상품명</MudTableSortLabel></MudTh>
+        <MudTh>분류</MudTh>
+        <MudTh>사양 (SpecJson)</MudTh>
+        <MudTh>태그 (Tags)</MudTh>
+        <MudTh Style="text-align: right;"><MudTableSortLabel SortLabel="UnitPrice" T="Product">판매단가</MudTableSortLabel></MudTh>
+        <MudTh Style="text-align: right;"><MudTableSortLabel SortLabel="StockQty" T="Product">현재고</MudTableSortLabel></MudTh>
+        <MudTh Style="text-align: right;">안전재고</MudTh>
+        <MudTh Style="text-align: center;">상태</MudTh>
+        <MudTh Style="text-align: center;">관리</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="상품코드" Class="font-weight-bold">@context.ProductCode</MudTd>
+        <MudTd DataLabel="상품명">@context.ProductName</MudTd>
+        <MudTd DataLabel="분류">@context.Category.CategoryName</MudTd>
+        <MudTd DataLabel="사양">
+            <span style="font-size: 0.775rem; color: #475569;">
+                <strong>@context.Spec.Manufacturer</strong> | @context.Spec.Model | @context.Spec.Color
+                @if (context.Spec.WeightKg.HasValue)
+                {
+                    <span> | @context.Spec.WeightKg kg</span>
+                }
+                | @context.Spec.WarrantyMonths 개월
+            </span>
+        </MudTd>
+        <MudTd DataLabel="태그">
+            @if (context.Tags != null && context.Tags.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-1">
+                    @foreach (var tag in context.Tags)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary">@tag</MudChip>
+                    }
+                </div>
+            }
+        </MudTd>
+        <MudTd DataLabel="판매단가" Style="text-align: right; font-weight: 600;">
+            ₩@context.UnitPrice.ToString("N0")
+        </MudTd>
+        <MudTd DataLabel="현재고" Style="text-align: right;">
+            @if (context.StockQty <= context.SafetyStock)
+            {
+                <span style="color: #dc2626; font-weight: bold;">@context.StockQty.ToString("N0") (부족)</span>
+            }
+            else
+            {
+                <span>@context.StockQty.ToString("N0")</span>
+            }
+        </MudTd>
+        <MudTd DataLabel="안전재고" Style="text-align: right; color: #64748b;">
+            @context.SafetyStock.ToString("N0")
+        </MudTd>
+        <MudTd DataLabel="상태" Style="text-align: center;">
+            <MudChip T="string" Size="Size.Small" Color="@(context.IsActive ? Color.Success : Color.Default)" Variant="Variant.Filled">
+                @(context.IsActive ? "판매중" : "품절/중단")
+            </MudChip>
+        </MudTd>
+        <MudTd DataLabel="관리" Style="text-align: center;">
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                           OnClick="@(() => SoftDeleteAsync(context))" />
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="[10, 20, 50, 100]" RowsPerPageString="페이지당 행 수:" />
+    </PagerContent>
+</MudTable>
+
+<!-- 재고 일괄 보충 다이얼로그 -->
+<MudDialog @bind-Visible="_isStockAdjustDialogOpen" Options="_smallDialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">카테고리별 재고 일괄 보충 (ExecuteUpdateAsync)</MudText></TitleContent>
+    <DialogContent>
+        <MudSelect T="int" @bind-Value="_adjustCatId" Label="대상 카테고리" Margin="Margin.Dense">
+            @foreach (var c in _categories)
+            {
+                <MudSelectItem T="int" Value="@c.Id">@c.CategoryName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="_adjustStockQty" Label="추가 입고 수량" Min="1" Max="500" Margin="Margin.Dense" Class="mt-2" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isStockAdjustDialogOpen = false)">취소</MudButton>
+        <MudButton Color="Color.Info" Variant="Variant.Filled" OnClick="ExecuteStockAdjustAsync">일괄 입고 실행</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<!-- 단가 일괄 조정 다이얼로그 -->
+<MudDialog @bind-Visible="_isPriceAdjustDialogOpen" Options="_smallDialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">카테고리별 단가 일괄 변동 (ExecuteUpdateAsync)</MudText></TitleContent>
+    <DialogContent>
+        <MudSelect T="int" @bind-Value="_adjustCatId" Label="대상 카테고리" Margin="Margin.Dense">
+            @foreach (var c in _categories)
+            {
+                <MudSelectItem T="int" Value="@c.Id">@c.CategoryName</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="_adjustPricePercent" Label="변동률 (%)" Min="-50" Max="100" Margin="Margin.Dense" Class="mt-2" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _isPriceAdjustDialogOpen = false)">취소</MudButton>
+        <MudButton Color="Color.Warning" Variant="Variant.Filled" OnClick="ExecutePriceAdjustAsync">단가 일괄 변경</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private MudTable<Product> _table = null!;
+
+    private string? _searchText;
+    private int? _selectedCatId;
+    private string? _selectedMaker;
+    private string? _selectedTag;
+    private bool _lowStockOnly;
+
+    private List<ProductCategory> _categories = [];
+    private List<string> _manufacturers = [];
+    private List<string> _tags = [];
+
+    private bool _isStockAdjustDialogOpen;
+    private bool _isPriceAdjustDialogOpen;
+    private int _adjustCatId;
+    private int _adjustStockQty = 50;
+    private decimal _adjustPricePercent = 5m;
+    private readonly DialogOptions _smallDialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categories = await ProductService.GetCategoriesAsync();
+        _manufacturers = await ProductService.GetAllManufacturersAsync();
+        _tags = await ProductService.GetAllTagsAsync();
+        if (_categories.Count > 0) _adjustCatId = _categories[0].Id;
+    }
+
+    private async Task<TableData<Product>> LoadServerData(TableState state, CancellationToken token)
+    {
+        var filter = new ProductFilterDto
+        {
+            Page = state.Page,
+            PageSize = state.PageSize,
+            SortBy = state.SortLabel,
+            SortDescending = state.SortDirection == SortDirection.Descending,
+            SearchText = _searchText,
+            CategoryId = _selectedCatId,
+            Manufacturer = _selectedMaker,
+            Tag = _selectedTag,
+            LowStockOnly = _lowStockOnly,
+            ActiveOnly = true
+        };
+
+        var result = await ProductService.GetProductsAsync(filter);
+        return new TableData<Product> { Items = result.Items, TotalItems = result.TotalCount };
+    }
+
+    private void ReloadGrid() => _table.ReloadServerData();
+    private void OnSearchKeyDown(KeyboardEventArgs e) { if (e.Key == "Enter") ReloadGrid(); }
+
+    private async Task SoftDeleteAsync(Product p)
+    {
+        try
+        {
+            await ProductService.SoftDeleteProductAsync(p.Id);
+            Snackbar.Add($"상품 [{p.ProductName}] 논리삭제 완료 (ExecuteUpdateAsync)", Severity.Info);
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"삭제 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenStockAdjustDialog() => _isStockAdjustDialogOpen = true;
+    private void OpenPriceAdjustDialog() => _isPriceAdjustDialogOpen = true;
+
+    private async Task ExecuteStockAdjustAsync()
+    {
+        try
+        {
+            int count = await ProductService.BulkAdjustStockAsync(_adjustCatId, _adjustStockQty);
+            Snackbar.Add($"해당 분류 {count}개 상품의 재고가 일괄 {_adjustStockQty}개 보충되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _isStockAdjustDialogOpen = false;
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"재고 일괄 보충 실패: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ExecutePriceAdjustAsync()
+    {
+        try
+        {
+            int count = await ProductService.BulkUpdatePriceAsync(_adjustCatId, _adjustPricePercent);
+            Snackbar.Add($"해당 분류 {count}개 상품의 단가가 일괄 {_adjustPricePercent}% 변동되었습니다. (ExecuteUpdateAsync)", Severity.Success);
+            _isPriceAdjustDialogOpen = false;
+            ReloadGrid();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"단가 일괄 변동 실패: {ex.Message}", Severity.Error);
+        }
+    }
+}

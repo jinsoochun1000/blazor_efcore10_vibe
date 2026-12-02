@@ -1,0 +1,51 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="_theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <!-- 상단 AppBar -->
+    <MudAppBar Elevation="1" Color="Color.Primary">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" 
+                       Color="Color.Inherit" 
+                       Edge="Edge.Start" 
+                       OnClick="@ToggleDrawer" 
+                       aria-label="메뉴 토글" />
+        <MudText Typo="Typo.h6" Class="ml-3 font-weight-bold">
+            Blazor & EF Core 10 CRUD 튜토리얼
+        </MudText>
+        <MudSpacer />
+        <!-- 다크모드 토글 버튼 (ui_ux.md 규칙 준수) -->
+        <MudTooltip Text="@(_isDarkMode ? "라이트 모드로 전환" : "다크 모드로 전환")">
+            <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           Color="Color.Inherit"
+                           OnClick="@ToggleDarkMode"
+                           aria-label="다크모드 토글" />
+        </MudTooltip>
+    </MudAppBar>
+
+    <!-- 좌측 Drawer 네비게이션 -->
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="2">
+        <NavMenu />
+    </MudDrawer>
+
+    <!-- 본문 영역 (하단 고정 AppBar 대비 pb-12 적용) -->
+    <MudMainContent Class="pb-12">
+        <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+
+    <!-- 하단 고정 AppBar (ui_ux.md 레이아웃 규칙 준수) -->
+    <MudAppBar Bottom="true" Elevation="1" Dense="true" Color="Color.Surface">
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            MS-SQL 2025 • EF Core 10 (Code-First) • MudBlazor
+        </MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            v1.0.0 Clean Architecture
+        </MudText>
+    </MudAppBar>
+</MudLayout>

@@ -1,0 +1,109 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="_theme" IsDarkMode="_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="2" Dense="true" Color="Color.Primary" Class="top-nav-appbar px-4">
+        <!-- 로고 및 시스템 타이틀 -->
+        <div class="d-flex align-center cursor-pointer mr-4" onclick="location.href='/'">
+            <MudIcon Icon="@Icons.Material.Filled.Storage" Class="mr-2" Size="Size.Medium" />
+            <MudText Typo="Typo.h6" Class="font-weight-bold" Style="font-size: 1.05rem; white-space: nowrap;">
+                BzEfCore <span class="d-none d-md-inline" style="font-weight: 300; font-size: 0.82rem; opacity: 0.85;">| EF Core 10 Enterprise</span>
+            </MudText>
+        </div>
+
+        <MudDivider Vertical="true" FlexItem="true" Class="my-2 mx-3 d-none d-sm-flex" Style="opacity: 0.3;" />
+
+        <!-- 상단 1단계 / 2단계 드롭다운 네비게이션 메뉴 (데스크탑) -->
+        <div class="d-none d-md-flex align-center">
+            <TopNavMenu />
+        </div>
+
+        <MudSpacer />
+
+        <!-- 모바일/태블릿용 컴팩트 메뉴 (d-md-none) -->
+        <div class="d-flex d-md-none mr-2">
+            <MudMenu Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Dense="true">
+                <MudMenuItem Href="/" Icon="@Icons.Material.Filled.Dashboard">종합 대시보드</MudMenuItem>
+                <MudDivider Class="my-1" />
+                <div class="px-3 py-1 text-muted" style="font-size: 0.72rem; font-weight: 700;">기준정보 (Master)</div>
+                <MudMenuItem Href="/master/codes" Icon="@Icons.Material.Filled.Pin">공통코드 관리 (TB_COMM_)</MudMenuItem>
+                <MudMenuItem Href="/master/departments" Icon="@Icons.Material.Filled.AccountTree">부서 조직도 (TB_DEPT)</MudMenuItem>
+                <MudMenuItem Href="/master/employees" Icon="@Icons.Material.Filled.Badge">사원 관리 (TB_EMP)</MudMenuItem>
+                <MudMenuItem Href="/sales/customers" Icon="@Icons.Material.Filled.Business">고객사 관리 (TB_CUSTOMER)</MudMenuItem>
+                <MudDivider Class="my-1" />
+                <div class="px-3 py-1 text-muted" style="font-size: 0.72rem; font-weight: 700;">영업/물류 (Sales)</div>
+                <MudMenuItem Href="/sales/products" Icon="@Icons.Material.Filled.Inventory2">상품 카탈로그 (TB_PRODUCT)</MudMenuItem>
+                <MudMenuItem Href="/sales/orders" Icon="@Icons.Material.Filled.ReceiptLong">주문 관리 (TB_ORDER)</MudMenuItem>
+                <MudDivider Class="my-1" />
+                <div class="px-3 py-1 text-muted" style="font-size: 0.72rem; font-weight: 700;">EF Core 10 (Tutorial)</div>
+                <MudMenuItem Href="/tutorial/efcore10" Icon="@Icons.Material.Filled.Science">EF Core 10 기능 검증소</MudMenuItem>
+                <MudMenuItem Href="/admin/seed" Icon="@Icons.Material.Filled.CloudSync">대량 데이터 시딩기</MudMenuItem>
+            </MudMenu>
+        </div>
+
+        <!-- 환경 및 상태 칩 -->
+        <MudChip T="string" Color="Color.Surface" Size="Size.Small" Variant="Variant.Filled" Class="mr-2 d-none d-lg-flex" Style="color: #0f172a; font-weight: 600; font-size: 0.75rem;">
+            <MudIcon Icon="@Icons.Custom.Brands.MicrosoftAzure" Size="Size.Small" Class="mr-1" />
+            MS-SQL 2022 (BZEFCORE1)
+        </MudChip>
+        <MudChip T="string" Color="Color.Tertiary" Size="Size.Small" Variant="Variant.Outlined" Class="mr-2 d-none d-sm-flex" Style="font-size: 0.75rem;">
+            .NET 10 LTS
+        </MudChip>
+
+        <!-- 다크모드 토글 -->
+        <MudTooltip Text="다크 모드 토글">
+            <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                           Color="Color.Inherit" Size="Size.Small" OnClick="@(() => _isDarkMode = !_isDarkMode)" />
+        </MudTooltip>
+    </MudAppBar>
+
+    <MudMainContent Class="pa-4" Style="min-height: calc(100vh - 48px); background-color: var(--mud-palette-background);">
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _isDarkMode = false;
+
+    private readonly MudTheme _theme = new()
+    {
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = ["Pretendard Variable", "Pretendard", "-apple-system", "BlinkMacSystemFont", "Noto Sans KR", "Segoe UI", "sans-serif"],
+                FontSize = "0.875rem"
+            }
+        },
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#1e40af",          // Deep Enterprise Navy Blue
+            PrimaryContrastText = "#ffffff",
+            Secondary = "#0d9488",        // Deep Teal
+            Tertiary = "#7c3aed",         // Modern Violet
+            AppbarBackground = "#1e3a8a",
+            Background = "#f8fafc",
+            Surface = "#ffffff",
+            DrawerBackground = "#ffffff",
+            DrawerText = "#334155",
+            TableHover = "#eff6ff",
+            BackgroundGray = "#f1f5f9"
+        },
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#3b82f6",
+            Secondary = "#14b8a6",
+            Tertiary = "#a78bfa",
+            AppbarBackground = "#0f172a",
+            Background = "#0b0f19",
+            Surface = "#1e293b",
+            DrawerBackground = "#111827",
+            DrawerText = "#cbd5e1",
+            TableHover = "#1e3a8a33"
+        }
+    };
+}

@@ -1,0 +1,147 @@
+@rendermode InteractiveServer
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@Icons.Material.Filled.AddShoppingCart" Class="mr-2 vertical-align-middle" Color="Color.Primary" />
+            신규 주문 생성 (트랜잭션 및 재고 차감)
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_isFormValid">
+            <MudText Typo="Typo.subtitle2" Class="fw-bold mb-2">1. 주문 고객 및 배송지 정보 (ComplexProperty)</MudText>
+            <MudGrid Class="mb-4">
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="Model.CustomerName"
+                                  Label="주문자 이름"
+                                  Required="true"
+                                  RequiredError="주문자 이름은 필수입니다."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="Model.CustomerPhone"
+                                  Label="연락처"
+                                  Required="true"
+                                  RequiredError="연락처는 필수입니다."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudTextField @bind-Value="Model.PostalCode"
+                                  Label="우편번호"
+                                  Required="true"
+                                  RequiredError="우편번호는 필수입니다."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="8">
+                    <MudTextField @bind-Value="Model.Street"
+                                  Label="기본 주소"
+                                  Required="true"
+                                  RequiredError="기본 주소는 필수입니다."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="Model.DetailAddress"
+                                  Label="상세 주소"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudTextField @bind-Value="Model.Note"
+                                  Label="배송 요청사항"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+            </MudGrid>
+
+            <MudDivider Class="my-3" />
+
+            <MudText Typo="Typo.subtitle2" Class="fw-bold mb-2">2. 상품 선택 및 수량 지정</MudText>
+            <MudGrid Class="mb-3 align-center">
+                <MudItem xs="12" sm="7">
+                    <MudSelect @bind-Value="_selectedProductId"
+                               Label="구매할 상품 선택"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense">
+                        @foreach (var p in _availableProducts)
+                        {
+                            <MudSelectItem Value="@p.Id">
+                                @p.Name (@p.Price.ToString("N0")원 / 재고: @p.StockQuantity 개)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="3">
+                    <MudNumericField @bind-Value="_addQuantity"
+                                     Label="수량"
+                                     Min="1"
+                                     Max="100"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="2">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Secondary"
+                               StartIcon="@Icons.Material.Filled.Add"
+                               OnClick="AddItem"
+                               FullWidth="true">
+                        추가
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+
+            <!-- 선택된 주문 품목 목록 -->
+            <MudTable Items="Model.Items" Dense="true" Elevation="0" Bordered="true">
+                <HeaderContent>
+                    <MudTh>상품명</MudTh>
+                    <MudTh Class="text-right">단가</MudTh>
+                    <MudTh Class="text-right">수량</MudTh>
+                    <MudTh Class="text-right">소계</MudTh>
+                    <MudTh Class="text-center">삭제</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="상품명">@context.ProductName</MudTd>
+                    <MudTd DataLabel="단가" Class="text-right">@context.UnitPrice.ToString("N0") 원</MudTd>
+                    <MudTd DataLabel="수량" Class="text-right">@context.Quantity.ToString("N0") 개</MudTd>
+                    <MudTd DataLabel="소계" Class="text-right fw-bold">@((context.UnitPrice * context.Quantity).ToString("N0")) 원</MudTd>
+                    <MudTd DataLabel="삭제" Class="text-center">
+                        <MudIconButton Icon="@Icons.Material.Filled.RemoveCircle"
+                                       Color="Color.Error"
+                                       Size="Size.Small"
+                                       OnClick="@(() => RemoveItem(context))"
+                                       aria-label="품목 삭제" />
+                    </MudTd>
+                </RowTemplate>
+                <FooterContent>
+                    <MudTd colspan="3" Class="text-right fw-bold">총 주문 예상 금액:</MudTd>
+                    <MudTd Class="text-right fw-bold text-primary" colspan="2">
+                        @Model.Items.Sum(i => i.UnitPrice * i.Quantity).ToString("N0") 원
+                    </MudTd>
+                </FooterContent>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2" Class="pa-3 text-center mud-text-secondary">추가된 상품이 없습니다.</MudText>
+                </NoRecordsContent>
+            </MudTable>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Cancel">취소</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(!_isFormValid || Model.Items.Count == 0 || _isSaving)"
+                   OnClick="SubmitAsync">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>처리 중...</span>
+            }
+            else
+            {
+                <span>주문 결제완료</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>

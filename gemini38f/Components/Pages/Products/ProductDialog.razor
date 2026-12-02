@@ -1,0 +1,154 @@
+@rendermode InteractiveServer
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@(IsEditMode ? Icons.Material.Filled.Edit : Icons.Material.Filled.AddBox)" Class="mr-2 vertical-align-middle" />
+            @(IsEditMode ? "상품 수정 (동시성 토큰 검증)" : "신규 상품 등록")
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" @bind-IsValid="_isFormValid" ValidationDelay="150">
+            <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
+                <!-- 1. 기본 정보 탭 -->
+                <MudTabPanel Text="기본 정보" Icon="@Icons.Material.Filled.Info">
+                    <MudGrid>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="Model.Code"
+                                          Label="상품 고유 코드 (SKU)"
+                                          Required="true"
+                                          RequiredError="상품 코드는 필수입니다."
+                                          Disabled="IsEditMode"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="Model.Name"
+                                          Label="상품명"
+                                          Required="true"
+                                          RequiredError="상품명은 필수입니다."
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="Model.Category"
+                                          Label="카테고리"
+                                          Required="true"
+                                          RequiredError="카테고리는 필수입니다."
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudSelect @bind-Value="Model.Status"
+                                       Label="판매 상태"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense">
+                                <MudSelectItem Value="ProductStatus.Sale">판매중</MudSelectItem>
+                                <MudSelectItem Value="ProductStatus.SoldOut">품절</MudSelectItem>
+                                <MudSelectItem Value="ProductStatus.Suspended">판매중지</MudSelectItem>
+                            </MudSelect>
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudNumericField @bind-Value="Model.Price"
+                                             Label="판매 단가 (원)"
+                                             Format="N0"
+                                             Min="0m"
+                                             Variant="Variant.Outlined"
+                                             Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudNumericField @bind-Value="Model.StockQuantity"
+                                             Label="재고 수량"
+                                             Min="0"
+                                             Variant="Variant.Outlined"
+                                             Margin="Margin.Dense" />
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <!-- 2. ComplexProperty (공급업체 값 객체) 탭 -->
+                <MudTabPanel Text="공급업체 (ComplexProperty)" Icon="@Icons.Material.Filled.Business">
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                        EF Core 10 ComplexProperty로 별도 테이블 조인 없이 부모 행에 일체형 컬럼으로 매핑됩니다.
+                    </MudAlert>
+                    <MudGrid>
+                        <MudItem xs="12" sm="4">
+                            <MudTextField @bind-Value="Model.SupplierContactPerson"
+                                          Label="담당자 이름"
+                                          Required="true"
+                                          RequiredError="담당자 이름은 필수입니다."
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="4">
+                            <MudTextField @bind-Value="Model.SupplierEmail"
+                                          Label="담당자 이메일"
+                                          Required="true"
+                                          RequiredError="이메일은 필수입니다."
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="4">
+                            <MudTextField @bind-Value="Model.SupplierPhone"
+                                          Label="담당자 연락처"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <!-- 3. ToJson() (JSON 컬럼 매핑) 탭 -->
+                <MudTabPanel Text="상세속성 (ToJson() JSON)" Icon="@Icons.Material.Filled.DataObject">
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                        MS-SQL의 NVARCHAR(MAX)에 JSON으로 저장되며, EF Core 10 LINQ 조건절에서 내부 탐색이 가능합니다.
+                    </MudAlert>
+                    <MudGrid>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="Model.Manufacturer"
+                                          Label="제조사 (JSON)"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="Model.ModelName"
+                                          Label="모델명 (JSON)"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudNumericField @bind-Value="Model.WarrantyMonths"
+                                             Label="보증기간 (개월 - JSON)"
+                                             Min="0"
+                                             Variant="Variant.Outlined"
+                                             Margin="Margin.Dense" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6">
+                            <MudTextField @bind-Value="Model.TagsInput"
+                                          Label="검색 태그 (쉼표로 구분 - JSON 배열)"
+                                          HelperText="예: AI, 144Hz, USB-PD, 고성능"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense" />
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+            </MudTabs>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Cancel">취소</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Disabled="@(!_isFormValid || _isSaving)"
+                   OnClick="SubmitAsync">
+            @if (_isSaving)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>저장 중...</span>
+            }
+            else
+            {
+                <span>저장</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>

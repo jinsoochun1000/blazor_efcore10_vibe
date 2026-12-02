@@ -1,0 +1,259 @@
+@page "/"
+@inject IDashboardService DashboardService
+@inject IOrderService OrderService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>종합 대시보드 - BzEfCore Enterprise</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-1 font-weight-bold" Color="Color.Primary">
+    <MudIcon Icon="@Icons.Material.Filled.Dashboard" Class="mr-2" Size="Size.Medium" />
+    엔터프라이즈 운영 대시보드
+</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Entity Framework Core 10 기반 고성능 데이터 액세스와 대량의 마스터/트랜잭션 기초 데이터를 실시간으로 모니터링합니다.
+</MudText>
+
+@if (_kpi == null)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else
+{
+    <!-- 1. 최상단 핵심 KPI 카드 4구역 -->
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 kpi-card" Style="border-left: 4px solid #3b82f6;">
+                <div class="d-flex justify-space-between align-center">
+                    <div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">전체 사원수 (재직)</MudText>
+                        <MudText Typo="Typo.h5" Class="font-weight-bold">
+                            @_kpi.TotalEmployees.ToString("N0")명
+                            <span style="font-size: 0.85rem; color: #16a34a; font-weight: normal;">(@_kpi.ActiveEmployees.ToString("N0")명 재직)</span>
+                        </MudText>
+                    </div>
+                    <MudAvatar Color="Color.Primary" Variant="Variant.Filled">
+                        <MudIcon Icon="@Icons.Material.Filled.Badge" />
+                    </MudAvatar>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 kpi-card" Style="border-left: 4px solid #10b981;">
+                <div class="d-flex justify-space-between align-center">
+                    <div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">등록 고객사수</MudText>
+                        <MudText Typo="Typo.h5" Class="font-weight-bold">@_kpi.TotalCustomers.ToString("N0")개사</MudText>
+                    </div>
+                    <MudAvatar Color="Color.Success" Variant="Variant.Filled">
+                        <MudIcon Icon="@Icons.Material.Filled.Business" />
+                    </MudAvatar>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 kpi-card" Style="border-left: 4px solid #f59e0b;">
+                <div class="d-flex justify-space-between align-center">
+                    <div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">운영 상품 (안전재고 부족)</MudText>
+                        <MudText Typo="Typo.h5" Class="font-weight-bold">
+                            @_kpi.TotalProducts.ToString("N0")종
+                            @if (_kpi.LowStockProducts > 0)
+                            {
+                                <span style="font-size: 0.85rem; color: #dc2626; font-weight: bold;">(@_kpi.LowStockProducts.ToString("N0")종 부족)</span>
+                            }
+                        </MudText>
+                    </div>
+                    <MudAvatar Color="Color.Warning" Variant="Variant.Filled">
+                        <MudIcon Icon="@Icons.Material.Filled.Inventory2" />
+                    </MudAvatar>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Elevation="1" Class="pa-4 kpi-card" Style="border-left: 4px solid #8b5cf6;">
+                <div class="d-flex justify-space-between align-center">
+                    <div>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">총 누적 매출액 (주문건수)</MudText>
+                        <MudText Typo="Typo.h5" Class="font-weight-bold">
+                            ₩@((_kpi.TotalSalesAmount / 100_000_000m).ToString("N1"))억원
+                            <span style="font-size: 0.85rem; color: #64748b; font-weight: normal;">(@_kpi.TotalOrders.ToString("N0")건)</span>
+                        </MudText>
+                    </div>
+                    <MudAvatar Color="Color.Tertiary" Variant="Variant.Filled">
+                        <MudIcon Icon="@Icons.Material.Filled.Payments" />
+                    </MudAvatar>
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- 2. 차트 영역 (Dapper 초고속 집계 연동) -->
+    <MudGrid Class="mb-4">
+        <MudItem xs="12" md="8">
+            <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 8px;">
+                <div class="d-flex justify-space-between align-center mb-2">
+                    <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                        <MudIcon Icon="@Icons.Material.Filled.ShowChart" Class="mr-1" Size="Size.Small" />
+                        월별 매출 추이 (Dapper 커넥션 공유 특수 통계)
+                    </MudText>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">Dapper + EF Core 10</MudChip>
+                </div>
+
+                @if (_monthlySales != null && _monthlySales.Count > 0)
+                {
+                    <MudChart T="double" ChartType="ChartType.Bar"
+                              ChartSeries="@_salesSeries"
+                              ChartLabels="@_salesLabels"
+                              Width="100%"
+                              Height="280px" />
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-4 text-center">차트 데이터를 불러오는 중입니다...</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="4">
+            <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 8px; height: 100%;">
+                <div class="d-flex justify-space-between align-center mb-2">
+                    <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                        <MudIcon Icon="@Icons.Material.Filled.PieChart" Class="mr-1" Size="Size.Small" />
+                        카테고리별 매출 비중
+                    </MudText>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">Top 5</MudChip>
+                </div>
+
+                @if (_pieData.Length > 0)
+                {
+                    <MudChart T="double" ChartType="ChartType.Donut"
+                              InputData="@_pieData"
+                              ChartLabels="@_pieLabels"
+                              Width="100%"
+                              Height="250px" />
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="pa-4 text-center">카테고리 데이터를 집계 중입니다...</MudText>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <!-- 3. 실시간 최근 주문 내역 (컴팩트 그리드) -->
+    <MudPaper Elevation="1" Class="pa-4" Style="border-radius: 8px;">
+        <div class="d-flex justify-space-between align-center mb-3">
+            <div>
+                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                    <MudIcon Icon="@Icons.Material.Filled.AccessTime" Class="mr-1" Size="Size.Small" />
+                    최근 발생 주문 (Live Recent Orders)
+                </MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    EF Core 10 Navigation Include 및 PERSISTED 계산 열이 반영된 최신 주문 5건입니다.
+                </MudText>
+            </div>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.ArrowForward"
+                       OnClick="@(() => Navigation.NavigateTo("/sales/orders"))">
+                주문 전체보기
+            </MudButton>
+        </div>
+
+        <MudTable Items="_recentOrders" Hover="true" Dense="true" Elevation="0" Outlined="true">
+            <HeaderContent>
+                <MudTh>주문번호</MudTh>
+                <MudTh>주문일시</MudTh>
+                <MudTh>고객사명</MudTh>
+                <MudTh>담당사원</MudTh>
+                <MudTh Style="text-align: right;">결제금액</MudTh>
+                <MudTh Style="text-align: center;">주문상태</MudTh>
+                <MudTh Style="text-align: center;">결제수단</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="주문번호" Class="font-weight-bold">@context.OrderNo</MudTd>
+                <MudTd DataLabel="주문일시">@context.OrderDate.ToString("yyyy-MM-dd HH:mm")</MudTd>
+                <MudTd DataLabel="고객사명">@context.Customer.CustomerName</MudTd>
+                <MudTd DataLabel="담당사원">@context.Employee.EmpName</MudTd>
+                <MudTd DataLabel="결제금액" Style="text-align: right; font-weight: 600;">
+                    ₩@context.TotalAmount.ToString("N0")
+                </MudTd>
+                <MudTd DataLabel="주문상태" Style="text-align: center;">
+                    <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.StatusCode)" Variant="Variant.Filled">
+                        @context.StatusCode
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="결제수단" Style="text-align: center;">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                        @context.PayMethodCode
+                    </MudChip>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+}
+
+@code {
+    private DashboardKpiDto? _kpi;
+    private List<MonthlySalesDto>? _monthlySales;
+    private List<Order> _recentOrders = [];
+
+    private List<ChartSeries<double>> _salesSeries = [];
+    private string[] _salesLabels = [];
+    private double[] _pieData = [];
+    private string[] _pieLabels = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardAsync();
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        try
+        {
+            _kpi = await DashboardService.GetKpisAsync();
+            _recentOrders = await DashboardService.GetRecentOrdersAsync(6);
+
+            // Dapper 통계 쿼리 실행
+            _monthlySales = await OrderService.GetMonthlySalesStatsAsync(2025);
+            if (_monthlySales != null && _monthlySales.Count > 0)
+            {
+                _salesLabels = _monthlySales.Select(m => m.YearMonth[5..] + "월").ToArray();
+                _salesSeries =
+                [
+                    new ChartSeries<double>
+                    {
+                        Name = "월 매출액 (백만원)",
+                        Data = _monthlySales.Select(m => (double)Math.Round(m.TotalSales / 1_000_000m, 1)).ToArray()
+                    }
+                ];
+            }
+
+            var catSales = await OrderService.GetCategorySalesStatsAsync();
+            if (catSales != null && catSales.Count > 0)
+            {
+                var top5 = catSales.Take(5).ToList();
+                _pieData = top5.Select(c => (double)Math.Round(c.TotalSales / 1_000_000m, 1)).ToArray();
+                _pieLabels = top5.Select(c => c.CategoryName).ToArray();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"대시보드 데이터 로드 오류: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private Color GetStatusColor(string status) => status switch
+    {
+        OrderStatuses.Received => Color.Info,
+        OrderStatuses.Confirmed => Color.Primary,
+        OrderStatuses.Shipping => Color.Warning,
+        OrderStatuses.Delivered => Color.Success,
+        OrderStatuses.Canceled => Color.Error,
+        _ => Color.Default
+    };
+}

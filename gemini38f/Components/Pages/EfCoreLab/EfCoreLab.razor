@@ -1,0 +1,264 @@
+@page "/efcore-lab"
+@rendermode InteractiveServer
+
+<PageTitle>EF Core 10 기능 연구소 - 대량 연산/JSON/동시성 제어</PageTitle>
+
+<MudText Typo="Typo.h5" Class="fw-bold mb-1">
+    <MudIcon Icon="@Icons.Material.Filled.Science" Class="mr-2 vertical-align-middle" Color="Color.Warning" />
+    EF Core 10 핵심 기능 라이브 연구소
+</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+    메모리 부하 없는 ExecuteUpdate/Delete, MS-SQL ToJson() JSON 컬럼 탐색 및 RowVersion 낙관적 동시성 방어 실시간 검증
+</MudText>
+
+<MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" TabPanelsClass="pa-4">
+    <!-- 1. ExecuteUpdateAsync 탭 -->
+    <MudTabPanel Text="1. ExecuteUpdateAsync (일괄 갱신)" Icon="@Icons.Material.Filled.Speed">
+        <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-4">
+            <b>EF Core 10 ExecuteUpdateAsync</b>는 엔티티를 메모리에 로드(Fetch)하거나 ChangeTracker에 등록하지 않고,
+            단일 SQL <code>UPDATE ... SET ... WHERE</code> 쿼리를 MS-SQL Server에 직접 전달합니다.
+        </MudAlert>
+
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4">
+            <MudGrid Class="align-center">
+                <MudItem xs="12" sm="4">
+                    <MudSelect @bind-Value="_bulkCategory" Label="대상 카테고리" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (var c in _categories)
+                        {
+                            <MudSelectItem Value="@c">@c</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField @bind-Value="_discountPercent"
+                                     Label="일괄 가격 할인율 (%)"
+                                     Min="1m"
+                                     Max="50m"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.FlashOn"
+                               Disabled="_isExecutingBulkUpdate"
+                               OnClick="ExecuteBulkPriceUpdateAsync"
+                               FullWidth="true">
+                        @if (_isExecutingBulkUpdate)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                            <span>실행 중...</span>
+                        }
+                        else
+                        {
+                            <span>일괄 가격 업데이트 실행</span>
+                        }
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (_bulkUpdateResult != null)
+        {
+            <MudCard Elevation="1" Class="mt-3">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1" Class="fw-bold">@_bulkUpdateResult.Message</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            영향받은 행: @_bulkUpdateResult.AffectedRows 건 | 소요 시간: @_bulkUpdateResult.ElapsedMilliseconds ms
+                        </MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudText Typo="Typo.caption" Class="fw-bold mb-1">MS-SQL Server에 직접 실행된 SQL 힌트:</MudText>
+                    <div class="sql-terminal-box">
+                        @_bulkUpdateResult.GeneratedSqlHint
+                    </div>
+                </MudCardContent>
+            </MudCard>
+        }
+    </MudTabPanel>
+
+    <!-- 2. ExecuteDeleteAsync 탭 -->
+    <MudTabPanel Text="2. ExecuteDeleteAsync (일괄 삭제)" Icon="@Icons.Material.Filled.DeleteSweep">
+        <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-4">
+            <b>EF Core 10 ExecuteDeleteAsync</b>는 대량 삭제 시 SELECT 없이 단일 <code>DELETE FROM ... WHERE</code> 문으로 즉시 삭제합니다.
+        </MudAlert>
+
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4">
+            <MudText Typo="Typo.subtitle1" Class="fw-bold mb-2">미사용 판매중지(Suspended) 상품 정리</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                주문 이력이 없는 판매중지 상품만을 안전하게 감지하여 단 1회의 SQL 문으로 영구 삭제합니다.
+            </MudText>
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Error"
+                       StartIcon="@Icons.Material.Filled.DeleteForever"
+                       Disabled="_isExecutingBulkDelete"
+                       OnClick="ExecuteBulkDeleteAsync">
+                @if (_isExecutingBulkDelete)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>정리 중...</span>
+                }
+                else
+                {
+                    <span>판매중지 상품 일괄 삭제 실행</span>
+                }
+            </MudButton>
+        </MudPaper>
+
+        @if (_bulkDeleteResult != null)
+        {
+            <MudCard Elevation="1" Class="mt-3">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudIcon Icon="@Icons.Material.Filled.Delete" Color="Color.Error" />
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1" Class="fw-bold">@_bulkDeleteResult.Message</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            삭제된 행: @_bulkDeleteResult.AffectedRows 건 | 소요 시간: @_bulkDeleteResult.ElapsedMilliseconds ms
+                        </MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudText Typo="Typo.caption" Class="fw-bold mb-1">MS-SQL Server 실행 SQL 힌트:</MudText>
+                    <div class="sql-terminal-box">
+                        @_bulkDeleteResult.GeneratedSqlHint
+                    </div>
+                </MudCardContent>
+            </MudCard>
+        }
+    </MudTabPanel>
+
+    <!-- 3. ToJson() JSON 컬럼 쿼리 탭 -->
+    <MudTabPanel Text="3. ToJson() JSON 컬럼 탐색" Icon="@Icons.Material.Filled.DataObject">
+        <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-4">
+            <b>EF Core 10 ToJson()</b> 기능은 관계형 테이블과 NoSQL 문서형 데이터의 장점을 결합하여,
+            MS-SQL 2025의 <code>NVARCHAR(MAX)</code>에 저장된 JSON 객체 내부의 태그 배열이나 보증기간을 LINQ로 즉시 질의합니다.
+        </MudAlert>
+
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4">
+            <MudGrid Class="align-center">
+                <MudItem xs="12" sm="5">
+                    <MudTextField @bind-Value="_jsonSearchTag"
+                                  Label="JSON 태그 검색"
+                                  Placeholder="예: AI가속기, 144Hz, 무소음, Thunderbolt5..."
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudNumericField @bind-Value="_minWarranty"
+                                     Label="최소 보증기간 (개월)"
+                                     Min="0"
+                                     Max="120"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" />
+                </MudItem>
+                <MudItem xs="12" sm="3">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Secondary"
+                               StartIcon="@Icons.Material.Filled.Search"
+                               OnClick="SearchByJsonAsync"
+                               FullWidth="true">
+                        JSON 필터 쿼리
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <MudText Typo="Typo.subtitle2" Class="fw-bold mb-2">검색 결과 (@_jsonQueryResults.Count 건)</MudText>
+        <MudTable Items="_jsonQueryResults" Dense="true" Bordered="true" Elevation="1">
+            <HeaderContent>
+                <MudTh>상품명</MudTh>
+                <MudTh>제조사 (JSON)</MudTh>
+                <MudTh>모델명 (JSON)</MudTh>
+                <MudTh>보증기간</MudTh>
+                <MudTh>태그 목록 (JSON 배열)</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="상품명"><b>@context.Name</b></MudTd>
+                <MudTd DataLabel="제조사">@context.Manufacturer</MudTd>
+                <MudTd DataLabel="모델명">@context.ModelName</MudTd>
+                <MudTd DataLabel="보증기간">@context.WarrantyMonths 개월</MudTd>
+                <MudTd DataLabel="태그 목록">
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach (var tag in context.Tags)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text">#@tag</MudChip>
+                        }
+                    </div>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2" Class="pa-4 text-center mud-text-secondary">조건에 부합하는 JSON 데이터가 없습니다.</MudText>
+            </NoRecordsContent>
+        </MudTable>
+    </MudTabPanel>
+
+    <!-- 4. 낙관적 동시성 충돌 (DbUpdateConcurrencyException) 탭 -->
+    <MudTabPanel Text="4. 낙관적 동시성 방어 (ROWVERSION)" Icon="@Icons.Material.Filled.Security">
+        <MudAlert Severity="Severity.Normal" Dense="true" Class="mb-4">
+            <b>낙관적 락(Optimistic Concurrency)</b>: 데이터 읽기 시 락을 걸지 않아 처리량을 극대화하되,
+            저장 시점에 SQL Server <code>ROWVERSION</code> 토큰의 변경 여부를 비교하여 충돌 시 <code>DbUpdateConcurrencyException</code>을 발생시켜 데이터 유실(Lost Update)을 원천 차단합니다.
+        </MudAlert>
+
+        <MudPaper Elevation="0" Outlined="true" Class="pa-4 mb-4">
+            <MudGrid Class="align-center">
+                <MudItem xs="12" sm="8">
+                    <MudSelect @bind-Value="_selectedProductForConcurrency"
+                               Label="동시성 테스트 대상 상품"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense">
+                        @foreach (var p in _testProducts)
+                        {
+                            <MudSelectItem Value="@p.Id">
+                                [ID: @p.Id] @p.Name (현재가: @p.Price.ToString("N0")원 / 재고: @p.StockQuantity 개)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="4">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Warning"
+                               StartIcon="@Icons.Material.Filled.SyncProblem"
+                               Disabled="_isSimulatingConflict || _selectedProductForConcurrency == 0"
+                               OnClick="SimulateConflictAsync"
+                               FullWidth="true">
+                        @if (_isSimulatingConflict)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                            <span>시뮬레이션 중...</span>
+                        }
+                        else
+                        {
+                            <span>동시성 충돌 발생 시뮬레이션</span>
+                        }
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        @if (!string.IsNullOrWhiteSpace(_concurrencySimulationReport))
+        {
+            <MudCard Elevation="1" Class="mt-3">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Color="Color.Success" />
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.subtitle1" Class="fw-bold">동시성 충돌 방어 분석 리포트</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">두 명의 사용자가 동일 상품을 동시 수정한 실제 트랜잭션 시나리오</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <div class="sql-terminal-box" style="white-space: pre-wrap;">@_concurrencySimulationReport</div>
+                </MudCardContent>
+            </MudCard>
+        }
+    </MudTabPanel>
+</MudTabs>

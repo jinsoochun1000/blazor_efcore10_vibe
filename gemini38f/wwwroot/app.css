@@ -1,0 +1,33 @@
+html, body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    margin: 0;
+    padding: 0;
+    height: 100%;
+}
+
+.article-body {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+    color: #1A1A1A;
+}
+
+/* MudBlazor 하단 AppBar 및 콘텐츠 여백 보정 */
+.main-content-padded {
+    padding-bottom: 4rem !important;
+}
+
+/* 터미널 스타일 코드 블록 */
+.sql-terminal-box {
+    background-color: #0F172A;
+    color: #38BDF8;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-x: auto;
+    border-left: 4px solid #0284C7;
+}

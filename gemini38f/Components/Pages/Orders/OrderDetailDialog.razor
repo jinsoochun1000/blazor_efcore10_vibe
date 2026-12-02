@@ -1,0 +1,67 @@
+@rendermode InteractiveServer
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            <MudIcon Icon="@Icons.Material.Filled.ReceiptLong" Class="mr-2 vertical-align-middle" Color="Color.Primary" />
+            주문 상세 정보 (@Order.OrderNumber)
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Class="mb-3">
+            <MudItem xs="12" sm="6">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">주문 고객</MudText>
+                <MudText Typo="Typo.body1" Class="fw-bold">@Order.CustomerName (@Order.CustomerPhone)</MudText>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">주문 일시 (UTC)</MudText>
+                <MudText Typo="Typo.body1">@Order.OrderDate.ToString("yyyy-MM-dd HH:mm:ss")</MudText>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">주문 처리 상태</MudText>
+                <div>
+                    <MudChip T="string" Color="@GetStatusColor(Order.Status)" Variant="Variant.Filled" Size="Size.Small">
+                        @GetStatusText(Order.Status)
+                    </MudChip>
+                </div>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">총 결제 금액</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Primary" Class="fw-bold">@Order.TotalAmount.ToString("N0") 원</MudText>
+            </MudItem>
+        </MudGrid>
+
+        <!-- 배송지 정보 (ComplexProperty) -->
+        <MudCard Outlined="true" Class="pa-3 mb-4">
+            <MudText Typo="Typo.subtitle2" Class="fw-bold mb-1">
+                <MudIcon Icon="@Icons.Material.Filled.LocalShipping" Class="mr-1 vertical-align-middle" Size="Size.Small" />
+                배송지 정보 (EF Core 10 ComplexProperty)
+            </MudText>
+            <MudText Typo="Typo.body2">[@Order.PostalCode] @Order.Street @Order.DetailAddress</MudText>
+            @if (!string.IsNullOrWhiteSpace(Order.Note))
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">배송 메모: @Order.Note</MudText>
+            }
+        </MudCard>
+
+        <!-- 주문 품목 목록 (1:N 연관관계) -->
+        <MudText Typo="Typo.subtitle2" Class="fw-bold mb-2">주문 품목 내역 (@Order.Items.Count 건)</MudText>
+        <MudTable Items="Order.Items" Dense="true" Elevation="0" Bordered="true">
+            <HeaderContent>
+                <MudTh>상품명</MudTh>
+                <MudTh Class="text-right">단가</MudTh>
+                <MudTh Class="text-right">수량</MudTh>
+                <MudTh Class="text-right">합계</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="상품명">@context.ProductName</MudTd>
+                <MudTd DataLabel="단가" Class="text-right">@context.UnitPrice.ToString("N0") 원</MudTd>
+                <MudTd DataLabel="수량" Class="text-right">@context.Quantity.ToString("N0") 개</MudTd>
+                <MudTd DataLabel="합계" Class="text-right fw-bold">@context.SubTotal.ToString("N0") 원</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Close">확인</MudButton>
+    </DialogActions>
+</MudDialog>
